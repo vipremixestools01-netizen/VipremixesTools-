@@ -561,6 +561,7 @@
                 <a href="#" onclick="event.preventDefault();filterTop50()" class="hover:text-brand-crimson transition flex items-center gap-1.5"><i class="fa-solid fa-fire text-xs text-brand-crimson"></i> Top</a>
                 <a href="#" onclick="event.preventDefault();showUpdatesView()" id="updatesNavLink" class="hover:text-brand-crimson transition flex items-center gap-1.5"><i class="fa-solid fa-folder-open text-xs text-brand-crimson"></i> Updates</a>
                 <a href="#" onclick="event.preventDefault();showPlansView()" class="hover:text-brand-crimson transition">Membresías</a>
+                <a href="#" onclick="event.preventDefault();joinWhatsAppGroup()" data-wa-group style="display:none" class="text-[#128C7E] hover:text-[#25D366] transition flex items-center gap-1.5"><i class="fa-brands fa-whatsapp text-base"></i> Grupo VIP</a>
                 <a href="#" onclick="event.preventDefault();showDJStudioView()" id="djStudioNavLink" class="hover:text-brand-crimson transition"><i class="fa-solid fa-sliders mr-1 text-brand-crimson"></i> DJ Studio</a>
             </nav>
             <div id="authHeaderContainer" class="flex items-center gap-3">
@@ -576,6 +577,7 @@
         <a href="#" onclick="event.preventDefault();filterTop50()">Top</a>
         <a href="#" onclick="event.preventDefault();showUpdatesView()">Updates</a>
         <a href="#" onclick="event.preventDefault();showPlansView()">Membresías</a>
+        <a href="#" onclick="event.preventDefault();joinWhatsAppGroup()" data-wa-group style="display:none;color:#128C7E"><i class="fa-brands fa-whatsapp"></i> Grupo</a>
         <a href="#" onclick="event.preventDefault();showDJStudioView()">DJ Studio</a>
     </nav>
 
@@ -730,7 +732,8 @@
                             <h2 id="updatesHeading" class="text-3xl font-black mt-1">Updates de Audio</h2>
                             <p class="text-sm text-slate-500 mt-1">Todos los updates organizados por mes y por semana. Descarga una canción o el update completo.</p>
                         </div>
-                        <div class="flex items-center gap-2">
+                        <div class="flex items-center gap-3 flex-wrap">
+                            <button type="button" onclick="joinWhatsAppGroup()" data-wa-group style="display:none" class="bg-[#25D366] hover:bg-[#1ebe5b] text-white font-bold text-xs rounded-full px-4 py-2.5 flex items-center gap-2 whitespace-nowrap"><i class="fa-brands fa-whatsapp text-base"></i> Unirme al grupo de WhatsApp</button>
                             <label for="updYearSel" class="text-xs font-bold text-slate-500">Año</label>
                             <select id="updYearSel" class="bg-white border border-brand-border rounded-xl px-4 py-2.5 text-sm font-bold text-slate-800"></select>
                         </div>
@@ -2303,7 +2306,13 @@ function filterByDj(name) {
         }
         function closeBulkModal() { document.getElementById('bulkModal').classList.add('hidden'); }
 
+        // El botón del grupo de WhatsApp solo se muestra a usuarios premium (membresía activa) y admins.
+        function updWaGroupVisibility() {
+            const show = hasMembership();
+            document.querySelectorAll('[data-wa-group]').forEach(el => { el.style.display = show ? '' : 'none'; });
+        }
         function updateAuthHeader() {
+            updWaGroupVisibility();
             const container = document.getElementById('authHeaderContainer');
             if(isAdmin) {
                 container.innerHTML = `
@@ -3600,7 +3609,7 @@ async function renderAdminDashboard() {
         const days = Math.ceil((exp - now) / 86400000);
         return `<tr class="border-b border-brand-border/40">${userCell(u)}
         <td class="py-2 pr-3 text-emerald-400">Activa hasta ${exp.toLocaleDateString()}<div class="text-slate-500">${days} día${days === 1 ? '' : 's'} restantes</div></td>
-        <td class="py-2 text-right whitespace-nowrap"><button onclick="activateMember('${u.id}',30)" class="bg-brand-crimson text-white px-2.5 py-1 rounded-lg mr-1">+30 días</button><button onclick="activateMember('${u.id}',365)" class="bg-brand-cardBg border border-brand-border text-white px-2.5 py-1 rounded-lg">+1 año</button><button onclick="setMembership('${u.id}','deactivate')" class="bg-amber-600 text-white px-2.5 py-1 rounded-lg ml-1">Desactivar</button><button onclick="setMembership('${u.id}','delete')" class="bg-rose-700 text-white px-2.5 py-1 rounded-lg ml-1">Eliminar</button></td></tr>`;
+        <td class="py-2 text-right whitespace-nowrap"><button onclick="activateMember('${u.id}',30)" class="bg-brand-crimson text-white px-2.5 py-1 rounded-lg mr-1">+30 días</button><button onclick="activateMember('${u.id}',183)" class="bg-brand-cardBg border border-brand-border text-white px-2.5 py-1 rounded-lg mr-1">+6 meses</button><button onclick="activateMember('${u.id}',365)" class="bg-brand-cardBg border border-brand-border text-white px-2.5 py-1 rounded-lg">+1 año</button><button onclick="setMembership('${u.id}','deactivate')" class="bg-amber-600 text-white px-2.5 py-1 rounded-lg ml-1">Desactivar</button><button onclick="setMembership('${u.id}','delete')" class="bg-rose-700 text-white px-2.5 py-1 rounded-lg ml-1">Eliminar</button></td></tr>`;
     }).join('');
     const freeRows = free.map(u => {
         const exp = u.membership_expires ? new Date(u.membership_expires) : null;
@@ -3608,7 +3617,7 @@ async function renderAdminDashboard() {
         const del = exp ? `<button onclick="setMembership('${u.id}','delete')" class="bg-rose-700 text-white px-2.5 py-1 rounded-lg ml-1">Eliminar</button>` : '';
         return `<tr class="border-b border-brand-border/40">${userCell(u)}
         <td class="py-2 pr-3 text-slate-500">${state}</td>
-        <td class="py-2 text-right whitespace-nowrap"><button onclick="activateMember('${u.id}',30)" class="bg-brand-crimson text-white px-2.5 py-1 rounded-lg mr-1">+30 días</button><button onclick="activateMember('${u.id}',365)" class="bg-brand-cardBg border border-brand-border text-white px-2.5 py-1 rounded-lg">+1 año</button>${del}</td></tr>`;
+        <td class="py-2 text-right whitespace-nowrap"><button onclick="activateMember('${u.id}',30)" class="bg-brand-crimson text-white px-2.5 py-1 rounded-lg mr-1">+30 días</button><button onclick="activateMember('${u.id}',183)" class="bg-brand-cardBg border border-brand-border text-white px-2.5 py-1 rounded-lg mr-1">+6 meses</button><button onclick="activateMember('${u.id}',365)" class="bg-brand-cardBg border border-brand-border text-white px-2.5 py-1 rounded-lg">+1 año</button>${del}</td></tr>`;
     }).join('');
     const empty = t => `<tr><td class="py-3 text-slate-500" colspan="3">${t}</td></tr>`;
     box.innerHTML = `<p class="text-sm text-slate-300 mb-4">Remixes: <b>${allRemixes.length}</b> &middot; Usuarios: <b>${data.length}</b> &middot; Premium: <b>${paid.length}</b> &middot; Free: <b>${free.length}</b></p>
@@ -3658,6 +3667,19 @@ function loadPaypalSdk() {
 }
 
 const WHATSAPP_ADMIN = '18099983320';
+// Pega aquí el link de invitación de tu grupo (WhatsApp > Info del grupo > Invitar con enlace). Ej: https://chat.whatsapp.com/XXXXXXXXXXXX
+const WHATSAPP_GROUP_URL = 'https://chat.whatsapp.com/LTzqP4tVCvZ5zTOzaAw3nE?mode=gi_t';
+async function joinWhatsAppGroup() {
+    if (!WHATSAPP_GROUP_URL) { alert('Falta configurar el link del grupo de WhatsApp (WHATSAPP_GROUP_URL).'); return; }
+    // La pestaña se abre dentro del clic para que el navegador no la bloquee
+    const w = window.open('', '_blank');
+    const close = () => { try { if (w && !w.closed) w.close(); } catch (_) {} };
+    if (!currentUser) { close(); openLoginModal(); return; }
+    let ok = false;
+    try { ok = isAdmin || await verifyMembershipServer(); } catch (_) {}
+    if (!ok) { close(); openPaywallModal(); return; }
+    if (w) w.location.href = WHATSAPP_GROUP_URL; else window.location.href = WHATSAPP_GROUP_URL;
+}
 function showSubscribedModal(planName, subId) {
     const old = document.getElementById('subscribedModal'); if (old) old.remove();
     const email = (currentUser && currentUser.username) || '';
@@ -4670,6 +4692,8 @@ const UPD = { links: new Set(), year: new Date().getFullYear(), openM: new Set()
 const updPad = m => String(m).padStart(2, '0');
 const updFolderLabel = m => updPad(m) + '-' + MESES[m - 1].toUpperCase();
 const updKey = (y, m, n) => y + '|' + m + '|' + n;
+// Los links de Dropbox se guardan separados por sección: audio usa meses 1-12 y video usa 101-112 (mismo campo 'month', sin cambiar la tabla).
+const updDbM = m => (currentMode === 'video' ? 100 : 0) + m;
 function updParseKey(k) { const a = k.indexOf('|'), b = k.indexOf('|', a + 1); return { y: +k.slice(0, a), m: +k.slice(a + 1, b), n: k.slice(b + 1) }; }
 function updFmtSize(b) { if (!b) return ''; const u = ['B', 'KB', 'MB', 'GB']; let i = 0, v = b; while (v >= 1024 && i < 3) { v /= 1024; i++; } return v.toFixed(i > 1 ? 1 : 0) + ' ' + u[i]; }
 function updIdx(id) { return allRemixes.findIndex(x => String(x.id) === String(id)); }
@@ -4683,8 +4707,13 @@ function updDbError(e) {
 
 function updModeTrack(t) { return currentMode === 'video' ? isVideoTrack(t) : !isVideoTrack(t); }
 function updYears() {
-    const s = new Set([new Date().getFullYear(), UPD.year]);
+    const cy = new Date().getFullYear();
+    const s = new Set([cy, UPD.year]);
     allRemixes.forEach(t => { if (updModeTrack(t) && t.updYear) s.add(t.updYear); });
+    // años que ya tienen carpetas/links creados aunque aún no tengan canciones
+    UPD.links.forEach(k => { const p = updParseKey(k); if (p && p.y) s.add(p.y); });
+    // el admin puede elegir cualquier año (2020 hasta el año actual + 2) para crear updates nuevos
+    if (isAdmin) { for (let y = 2020; y <= cy + 2; y++) s.add(y); }
     return [...s].sort((a, b) => b - a);
 }
 function updGroups(year) {
@@ -4783,6 +4812,7 @@ function showUpdatesView() {
     const ny = document.getElementById('updNewYear'); if (ny && !ny.value) ny.value = UPD.year;
     // abre por defecto el mes más reciente que tenga updates
     if (!UPD.openM.size) { const g = updGroups(UPD.year); for (let m = 12; m >= 1; m--) if (g[m]) { UPD.openM.add(m); break; } }
+    if (UPD.mode !== currentMode) { UPD.mode = currentMode; UPD.links = new Set(); UPD.openM.clear(); UPD.openF.clear(); if (!UPD.openM.size) { const g2 = updGroups(UPD.year); for (let m = 12; m >= 1; m--) if (g2[m]) { UPD.openM.add(m); break; } } }
     updRender(); window.scrollTo(0, 0); updLoadLinks();
 }
 
@@ -4831,7 +4861,7 @@ async function updRename(key) {
     const ids = allRemixes.filter(t => updInUpdate(t, y, m, n)).map(t => t.id);
     if (ids.length && !(await updAssignIds(ids, { year: y, month: m, name: nn }))) return;
     if (UPD.links.has(key)) {
-        const { error } = await sb.from('update_links').update({ name: nn }).eq('year', y).eq('month', m).eq('name', n);
+        const { error } = await sb.from('update_links').update({ name: nn }).eq('year', y).eq('month', updDbM(m)).eq('name', n);
         if (error) { updLinkError(error); return; }
         UPD.links.delete(key); UPD.links.add(updKey(y, m, nn));
     }
@@ -4845,7 +4875,7 @@ async function updDeleteFolder(key) {
     if (!confirm(msg)) return;
     if (ids.length && !(await updAssignIds(ids, null))) return;
     if (hasLink) {
-        const { error } = await sb.from('update_links').delete().eq('year', y).eq('month', m).eq('name', n);
+        const { error } = await sb.from('update_links').delete().eq('year', y).eq('month', updDbM(m)).eq('name', n);
         if (error) { updLinkError(error); return; }
         UPD.links.delete(key);
     }
@@ -4953,7 +4983,8 @@ async function updLoadLinks() {
     try {
         const { data, error } = await sb.from('update_links_available').select('year,month,name');
         if (error || !Array.isArray(data)) return;
-        UPD.links = new Set(data.map(r => updKey(r.year, r.month, r.name || '')));
+        const vid = currentMode === 'video';
+        UPD.links = new Set(data.filter(r => vid ? r.month > 100 : r.month <= 100).map(r => updKey(r.year, vid ? r.month - 100 : r.month, r.name || '')));
         updRenderIfOpen();
     } catch (_) {}
 }
@@ -4968,17 +4999,17 @@ async function updSetLink(key) {
     if (!isAdmin || !sb) return;
     const { y, m, n } = updParseKey(key);
     let cur = '';
-    try { const r = await sb.from('update_links').select('url').eq('year', y).eq('month', m).eq('name', n).maybeSingle(); cur = (r.data && r.data.url) || ''; } catch (_) {}
+    try { const r = await sb.from('update_links').select('url').eq('year', y).eq('month', updDbM(m)).eq('name', n).maybeSingle(); cur = (r.data && r.data.url) || ''; } catch (_) {}
     const v = prompt(`Link de Dropbox de ${n || updFolderLabel(m) + ' ' + y}\n(déjalo vacío para quitarlo):`, cur);
     if (v === null) return;
     const url = v.trim();
     if (!url) {
-        const { error } = await sb.from('update_links').delete().eq('year', y).eq('month', m).eq('name', n);
+        const { error } = await sb.from('update_links').delete().eq('year', y).eq('month', updDbM(m)).eq('name', n);
         if (error) { updLinkError(error); return; }
         UPD.links.delete(key); updRender(); updStatus('Link quitado.'); return;
     }
     if (!/^https:\/\/(www\.)?dropbox\.com\//i.test(url)) { alert('Pega un link de Dropbox (empieza con https://www.dropbox.com/...).'); return; }
-    const { error } = await sb.from('update_links').upsert({ year: y, month: m, name: n, url }, { onConflict: 'year,month,name' });
+    const { error } = await sb.from('update_links').upsert({ year: y, month: updDbM(m), name: n, url }, { onConflict: 'year,month,name' });
     if (error) { updLinkError(error); return; }
     UPD.links.add(key); if (n) UPD.openM.add(m); updRender(); updStatus('Link guardado.');
 }
@@ -5010,7 +5041,7 @@ async function updDownloadLink(key) {
     try {
         if (!(await verifyMembershipServer())) { closeWin(); finish(); openPaywallModal(); return; }
         const { y, m, n } = updParseKey(key);
-        const { data, error } = await sb.from('update_links').select('url').eq('year', y).eq('month', m).eq('name', n).maybeSingle();
+        const { data, error } = await sb.from('update_links').select('url').eq('year', y).eq('month', updDbM(m)).eq('name', n).maybeSingle();
         if (error || !data || !data.url) { closeWin(); finish(); alert('No se pudo obtener el link de descarga. Intenta de nuevo.'); return; }
         const url = updDirectUrl(data.url);
         const label = n || updFolderLabel(m);
@@ -5065,7 +5096,7 @@ async function updDownloadLink(key) {
             updOpenPicker(y, m, n);
         }
     });
-    view.addEventListener('change', e => { if (e.target.id === 'updYearSel') { UPD.year = Number(e.target.value) || UPD.year; UPD.openM.clear(); UPD.openF.clear(); updRender(); } });
+    view.addEventListener('change', e => { if (e.target.id === 'updYearSel') { UPD.year = Number(e.target.value) || UPD.year; UPD.openM.clear(); UPD.openF.clear(); const ny = document.getElementById('updNewYear'); if (ny) ny.value = UPD.year; updRender(); } });
     // año por defecto y sugerencias de nombre al subir
     const by = document.getElementById('bulkUpdYear'); if (by && !by.value) by.value = new Date().getFullYear();
     const bn = document.getElementById('bulkUpdName');
