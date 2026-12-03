@@ -77,6 +77,23 @@
         #trendingArtists.expanded .ta-group.clone { display:none; }
         @media (prefers-reduced-motion:reduce){ #trendingArtists .ta-track { animation:none; } #trendingArtists .ta-viewport { overflow-x:auto; } #trendingArtists .ta-group.clone { display:none; } }
         html.dark #trendingArtists .ta-title, html.dark #trendingArtists .ta-item, html.dark #trendingArtists .ta-viewall { color:#e5e7eb; }
+
+        /* Menú desplegable del administrador (Panel Admin, Subir Lote, DJ Studio) */
+        body.is-admin #djStudioNavLink, body.is-admin #djStudioNavLinkMobile { display:none !important; }
+        #adminMenuWrap { position:relative; }
+        #adminMenuBtn { display:flex; align-items:center; gap:8px; background:none; border:0; cursor:pointer; padding:0 !important; }
+        #adminMenuBtn .am-chev { font-size:10px; color:#64748b; transition:transform .2s ease; }
+        #adminMenuBtn[aria-expanded="true"] .am-chev { transform:rotate(180deg); }
+        #adminMenu { position:absolute; right:0; top:calc(100% + 12px); min-width:230px; background:#fff; border:1px solid #E5E7EB; border-radius:16px; box-shadow:0 18px 40px rgba(15,23,42,.18); padding:6px; z-index:90; }
+        #adminMenu .am-item { display:flex; align-items:center; gap:12px; width:100%; padding:11px 14px; border-radius:10px; font-size:14px; font-weight:600; color:#0f172a; text-decoration:none; cursor:pointer; white-space:nowrap; }
+        #adminMenu .am-item i { width:18px; text-align:center; color:#2563EB; }
+        #adminMenu .am-item:hover, #adminMenu .am-item:focus-visible { background:#EFF6FF; outline:none; }
+        #adminMenu .am-sep { height:1px; background:#E5E7EB; margin:6px 4px; }
+        #adminMenu .am-item.am-out i { color:#dc2626; }
+        html.dark #adminMenu { background:#0f1b33; border-color:#1e3a6e; }
+        html.dark #adminMenu .am-item { color:#e5e7eb; }
+        html.dark #adminMenu .am-item:hover, html.dark #adminMenu .am-item:focus-visible { background:#16294f; }
+        html.dark #adminMenu .am-sep { background:#1e3a6e; }
         #portalsListContainer { max-height: calc(100vh - 220px - var(--player-h, 0px)); }
         /* DJ Studio: nada debe quedar tapado por el reproductor ni por la barra de acciones */
         #djStudioView { padding-bottom: 24px; }
@@ -591,7 +608,7 @@
         <a href="#" onclick="event.preventDefault();showUpdatesView()">Updates Audio</a>
         <a href="#" onclick="event.preventDefault();showPlansView()">Membresías</a>
         <a href="#" onclick="event.preventDefault();joinWhatsAppGroup()" data-wa-group style="display:none;color:#128C7E"><i class="fa-brands fa-whatsapp"></i> Grupo</a>
-        <a href="#" onclick="event.preventDefault();showDJStudioView()">DJ Studio</a>
+        <a href="#" id="djStudioNavLinkMobile" onclick="event.preventDefault();showDJStudioView()">DJ Studio</a>
     </nav>
 
     <!-- MAIN APP LAYOUT -->
@@ -2337,21 +2354,40 @@ function filterByDj(name) {
             const show = hasMembership();
             document.querySelectorAll('[data-wa-group]').forEach(el => { el.style.display = show ? '' : 'none'; });
         }
+        function closeAdminMenu() {
+            const m = document.getElementById('adminMenu'), b = document.getElementById('adminMenuBtn');
+            if (m) m.classList.add('hidden'); if (b) b.setAttribute('aria-expanded', 'false');
+        }
+        function toggleAdminMenu(e) {
+            if (e) e.stopPropagation();
+            const m = document.getElementById('adminMenu'), b = document.getElementById('adminMenuBtn'); if (!m || !b) return;
+            const open = m.classList.contains('hidden');
+            m.classList.toggle('hidden', !open); b.setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+        document.addEventListener('click', e => { const w = document.getElementById('adminMenuWrap'); if (w && !w.contains(e.target)) closeAdminMenu(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAdminMenu(); });
         function updateAuthHeader() {
             updWaGroupVisibility();
             const container = document.getElementById('authHeaderContainer');
+            document.body.classList.toggle('is-admin', !!isAdmin);
             if(isAdmin) {
                 container.innerHTML = `
-                    <button onclick="showAdminDashboardView()" class="bg-brand-cardBg hover:bg-brand-border text-slate-200 border border-brand-border text-xs font-bold px-3 py-2 rounded-full transition">
-                        <i class="fa-solid fa-gauge mr-1"></i> Panel Admin
-                    </button>
-                    <button onclick="openBulkModal()" class="flex items-center space-x-2 bg-gradient-to-r from-brand-crimson to-red-600 text-white font-bold text-xs lg:text-sm px-4 py-2 rounded-full glow-button shadow-lg">
-                        <i class="fa-solid fa-cloud-arrow-up"></i><span>Subir Lote</span>
-                    </button>
                     <div class="flex items-center space-x-2 bg-brand-panelBg border border-brand-border px-3 py-1.5 rounded-full">
-                        <div class="w-7 h-7 rounded-full bg-brand-crimson text-white font-bold text-xs flex items-center justify-center">${escapeHtml(currentUser.username.charAt(0).toUpperCase())}</div>
-                        <span class="text-xs font-bold text-white hidden sm:inline">${escapeHtml(currentUser.username)}</span>
-                        <button onclick="logoutUser()" class="text-slate-400 hover:text-white text-xs ml-1"><i class="fa-solid fa-right-from-bracket"></i></button>
+                        <div id="adminMenuWrap">
+                            <button type="button" id="adminMenuBtn" onclick="toggleAdminMenu(event)" aria-haspopup="true" aria-expanded="false" aria-controls="adminMenu">
+                                <div class="w-7 h-7 rounded-full bg-brand-crimson text-white font-bold text-xs flex items-center justify-center">${escapeHtml(currentUser.username.charAt(0).toUpperCase())}</div>
+                                <span class="text-xs font-bold text-white hidden sm:inline">${escapeHtml(currentUser.username)}</span>
+                                <i class="fa-solid fa-chevron-down am-chev"></i>
+                            </button>
+                            <div id="adminMenu" class="hidden" role="menu">
+                                <a href="#" class="am-item" role="menuitem" onclick="event.preventDefault();closeAdminMenu();showAdminDashboardView()"><i class="fa-solid fa-gauge"></i> Panel Admin</a>
+                                <a href="#" class="am-item" role="menuitem" onclick="event.preventDefault();closeAdminMenu();openBulkModal()"><i class="fa-solid fa-cloud-arrow-up"></i> Subir Lote</a>
+                                <a href="#" class="am-item" role="menuitem" onclick="event.preventDefault();closeAdminMenu();showDJStudioView()"><i class="fa-solid fa-sliders"></i> DJ Studio</a>
+                                <div class="am-sep"></div>
+                                <a href="#" class="am-item am-out" role="menuitem" onclick="event.preventDefault();closeAdminMenu();logoutUser()"><i class="fa-solid fa-right-from-bracket"></i> Cerrar sesión</a>
+                            </div>
+                        </div>
+                        <button onclick="logoutUser()" title="Cerrar sesión" class="text-slate-400 hover:text-white text-xs ml-1"><i class="fa-solid fa-right-from-bracket"></i></button>
                     </div>
                 `;
             } else if(currentUser) {
