@@ -108,6 +108,19 @@
             #portalsListContainer::-webkit-scrollbar-track { background: transparent; }
             #portalsListContainer::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 8px; }
         }
+
+        /* Franja de anuncio delgada con texto en movimiento */
+        .promo-strip { background:linear-gradient(90deg,#1d4ed8 0%,#2563EB 40%,#4f46e5 75%,#7c3aed 100%); color:#fff; overflow:hidden; white-space:nowrap; position:relative; z-index:41; width:100%; }
+        .promo-strip.on-landing { position:fixed; top:0; left:0; right:0; z-index:70; }
+        .promo-strip .ps-track { display:flex; width:max-content; animation:psScroll 45s linear infinite; will-change:transform; }
+        .promo-strip:hover .ps-track { animation-play-state:paused; }
+        .promo-strip .ps-group { display:flex; align-items:center; flex-shrink:0; }
+        .promo-strip .ps-item { display:flex; align-items:center; gap:14px; padding:4px 14px 4px 0; font-weight:800; font-size:10.5px; line-height:1.2; letter-spacing:.07em; text-transform:uppercase; }
+        .promo-strip .ps-star { color:#fde047; font-size:10px; }
+        .promo-strip .ps-pill { background:#fde047; color:#1e1b4b; border-radius:5px; padding:1px 8px; font-weight:900; }
+        @keyframes psScroll { from { transform:translateX(0); } to { transform:translateX(-50%); } }
+        @media (min-width:1024px){ .promo-strip .ps-item { font-size:11.5px; } }
+        @media (prefers-reduced-motion:reduce){ .promo-strip .ps-track { animation-duration:140s; } }
         body { font-family: 'Inter', sans-serif; background-color: #F8FAFC; color: #0f172a; }
         .logo-font { font-weight: 300; letter-spacing: -0.02em; }
         .glow-button { box-shadow: 0 0 25px rgba(37, 99, 235, 0.25); }
@@ -454,6 +467,9 @@
 
     <!-- PORTADA: elegir VIDEOS o AUDIOS -->
     <section id="landingView" class="fixed inset-0 z-[60] overflow-y-auto" style="background:radial-gradient(ellipse at 75% 40%,#0B2A6B 0%,#050b1f 55%,#02040c 100%)">
+        <div class="promo-strip on-landing" role="region" aria-label="Anuncio">
+        <div class="ps-track"><div class="ps-group"><div class="ps-item"><span>Actualizamos todos los lunes</span><span class="ps-star">★</span><span>Somos VIPREMIXESTOOLS, tu record pool de confianza</span><span class="ps-star">★</span><span class="ps-pill">El Spotify de los DJs</span><span class="ps-star">★</span></div><div class="ps-item"><span>Actualizamos todos los lunes</span><span class="ps-star">★</span><span>Somos VIPREMIXESTOOLS, tu record pool de confianza</span><span class="ps-star">★</span><span class="ps-pill">El Spotify de los DJs</span><span class="ps-star">★</span></div><div class="ps-item"><span>Actualizamos todos los lunes</span><span class="ps-star">★</span><span>Somos VIPREMIXESTOOLS, tu record pool de confianza</span><span class="ps-star">★</span><span class="ps-pill">El Spotify de los DJs</span><span class="ps-star">★</span></div></div><div class="ps-group" aria-hidden="true"><div class="ps-item"><span>Actualizamos todos los lunes</span><span class="ps-star">★</span><span>Somos VIPREMIXESTOOLS, tu record pool de confianza</span><span class="ps-star">★</span><span class="ps-pill">El Spotify de los DJs</span><span class="ps-star">★</span></div><div class="ps-item"><span>Actualizamos todos los lunes</span><span class="ps-star">★</span><span>Somos VIPREMIXESTOOLS, tu record pool de confianza</span><span class="ps-star">★</span><span class="ps-pill">El Spotify de los DJs</span><span class="ps-star">★</span></div><div class="ps-item"><span>Actualizamos todos los lunes</span><span class="ps-star">★</span><span>Somos VIPREMIXESTOOLS, tu record pool de confianza</span><span class="ps-star">★</span><span class="ps-pill">El Spotify de los DJs</span><span class="ps-star">★</span></div></div></div>
+    </div>
         <div class="min-h-full flex flex-col justify-between px-6 lg:px-16 py-8">
             <div class="flex items-center gap-3 self-end">
                 <span class="cd" style="width:46px;height:46px" aria-hidden="true"></span>
@@ -566,6 +582,11 @@
             </div>
             <p id="videoPreviewNote" class="text-slate-400 text-xs mt-2 text-center">Vista previa de <span id="videoPreviewSecs">40</span> segundos</p>
         </div>
+    </div>
+
+    <!-- FRANJA DE ANUNCIO -->
+    <div class="promo-strip" role="region" aria-label="Anuncio">
+        <div class="ps-track"><div class="ps-group"><div class="ps-item"><span>Actualizamos todos los lunes</span><span class="ps-star">★</span><span>Somos VIPREMIXESTOOLS, tu record pool de confianza</span><span class="ps-star">★</span><span class="ps-pill">El Spotify de los DJs</span><span class="ps-star">★</span></div><div class="ps-item"><span>Actualizamos todos los lunes</span><span class="ps-star">★</span><span>Somos VIPREMIXESTOOLS, tu record pool de confianza</span><span class="ps-star">★</span><span class="ps-pill">El Spotify de los DJs</span><span class="ps-star">★</span></div><div class="ps-item"><span>Actualizamos todos los lunes</span><span class="ps-star">★</span><span>Somos VIPREMIXESTOOLS, tu record pool de confianza</span><span class="ps-star">★</span><span class="ps-pill">El Spotify de los DJs</span><span class="ps-star">★</span></div></div><div class="ps-group" aria-hidden="true"><div class="ps-item"><span>Actualizamos todos los lunes</span><span class="ps-star">★</span><span>Somos VIPREMIXESTOOLS, tu record pool de confianza</span><span class="ps-star">★</span><span class="ps-pill">El Spotify de los DJs</span><span class="ps-star">★</span></div><div class="ps-item"><span>Actualizamos todos los lunes</span><span class="ps-star">★</span><span>Somos VIPREMIXESTOOLS, tu record pool de confianza</span><span class="ps-star">★</span><span class="ps-pill">El Spotify de los DJs</span><span class="ps-star">★</span></div><div class="ps-item"><span>Actualizamos todos los lunes</span><span class="ps-star">★</span><span>Somos VIPREMIXESTOOLS, tu record pool de confianza</span><span class="ps-star">★</span><span class="ps-pill">El Spotify de los DJs</span><span class="ps-star">★</span></div></div></div>
     </div>
 
     <!-- HEADER NAVIGATION -->
@@ -1539,7 +1560,7 @@
             String(track.catalogVersion || '').split(/\s*[·|,]\s*/).forEach(v => { const m = REMIX_TYPES.find(x => x.toLowerCase() === v.trim().toLowerCase()); if (m) found.add(m); });
             const ttl = normalizeText(String(track.title || '').replace(/[_-]+/g, ' '));
             if (/\btransici(?:on|ones)\b|\btransitions?\b/.test(ttl)) found.add('Transición');
-            if (/\bmash ?ups?\b/.test(ttl)) found.add('Mashup');
+            if (/\bmash ?ups?\b/.test(ttl) || normalizeText(track.genre) === 'mashup') found.add('Mashup');
             if (found.has('Intro Outro Break')) found.delete('Intro Outro');
             if (found.has('Starter Acapella')) found.delete('Acapella');
             return (track._types = REMIX_TYPES.filter(x => found.has(x)));
@@ -3079,7 +3100,6 @@ const GENRE_KEYWORDS = [
     ['SEGWAY', /segway/],
     ['Transición', /transicion|transition|segue/],
     ['Open Show', /open[\s-]*shows?/],
-    ['Mashup', /mash[\s-]?ups?/],
     // Los géneros específicos se revisan antes que los generales.
     ['Afro House', /afro[\s-]*house/],
     ['Tech House', /tech[\s-]*house/],
@@ -3228,6 +3248,10 @@ function bulkSetMode(mode) {
     if (submit) submit.innerHTML = isVid ? '<i class="fa-solid fa-bolt"></i> Procesar y Publicar Videos' : '<i class="fa-solid fa-bolt"></i> Procesar y Publicar Audios';
 }
 
+function pathIsMashup(f) {
+    const path = (f && f.webkitRelativePath) || '';
+    return path.split('/').slice(0, -1).some(x => /mash[\s_-]*ups?/i.test(x));
+}
 function genreFromPath(f) {
     const path = (f && f.webkitRelativePath) || '';
     if (!path) return null;
@@ -3242,19 +3266,20 @@ function genreFromPath(f) {
         ['segway', 'SEGWAY'], ['amapiano', 'Amapiano'], ['latin house', 'Latin House'], ['open show', 'Open Show'], ['regueton', 'Reggaeton'],
         ['hiphop', 'Hip Hop'], ['moombah', 'Moombahton'],
         ['latin', 'Latino'], ['latinos', 'Latino'], ['latina', 'Latino'], ['latinas', 'Latino'],
-        ['cubaton', 'Cubatón'], ['tipico', 'Típico'], ['reggaeton', 'Reggaeton'], ['mashup', 'Mashup'], ['mash up', 'Mashup'],
+        ['cubaton', 'Cubatón'], ['tipico', 'Típico'], ['reggaeton', 'Reggaeton'],
         ['afrohouse', 'Afro House'], ['techhouse', 'Tech House'], ['latinhouse', 'Latin House'], ['openshow', 'Open Show']
     ]);
     const folders = path.split('/').slice(0, -1).reverse();
-    // Mashup y Open Show tienen prioridad: si CUALQUIER carpeta o subcarpeta de la ruta
-    // se llama así, el archivo va a ese género aunque esté dentro de otra subcarpeta.
+    // Open Show tiene prioridad: si CUALQUIER carpeta de la ruta se llama así, va a ese género.
+    // Mashup NO es un género: es un tipo. La carpeta Mashup se ignora aquí y el género real
+    // sale de la subcarpeta (Reggaeton, House...), de la etiqueta o del nombre del archivo.
     for (const folder of folders) {
         const key = normalizeFolder(folder);
-        if (/mash ?ups?/.test(key)) return 'Mashup';
         if (/open ?shows?/.test(key)) return 'Open Show';
     }
     for (const folder of folders) {
         const key = normalizeFolder(folder);
+        if (/mash ?ups?/.test(key)) continue;
         if (catalog.has(key)) return catalog.get(key);
         if (aliases.has(key)) return aliases.get(key);
         const detected = matchGenre(folder);
@@ -3481,12 +3506,13 @@ async function buildBulkReview() {
         try { tag = isVid ? await readMp4Tags(f) : await readId3(f); } catch (e) { console.error(e); }
         if (runId !== bulkReviewRun) return;
         let genre = genreFromPath(f), source = genre ? 'carpeta' : '';
+        const isMashup = pathIsMashup(f);
         if (!genre) { genre = matchGenre(tag.genre); source = genre ? 'etiqueta' : ''; }
         if (!genre) { genre = matchGenre([f.name, tag.title, tag.artist].join(' ')); source = genre ? 'nombre' : ''; }
         if (!genre) { genre = matchGenre(tag.album); source = genre ? 'etiqueta' : ''; }
         const rt = isVid ? { rating: '', source: '', conflict: '' } : detectRating(f, tag);
         const dj = detectBulkDj(f, tag);
-        const item = { file: f, genre, source, rating: rt.rating, ratingSource: rt.source, ratingConflict: rt.conflict, remixer: dj.remixer, remixerSource: dj.source, bpm: tag.bpm || null, musicalKey: '', camelotKey: '', duration: null, isVideo: isVid, keyStatus: isVid ? 'skipped' : (big ? 'pending' : 'analyzing') };
+        const item = { file: f, genre, source, isMashup, rating: rt.rating, ratingSource: rt.source, ratingConflict: rt.conflict, remixer: dj.remixer, remixerSource: dj.source, bpm: tag.bpm || null, musicalKey: '', camelotKey: '', duration: null, isVideo: isVid, keyStatus: isVid ? 'skipped' : (big ? 'pending' : 'analyzing') };
         bulkItems.push(item);
         if (!big || n % 25 === 0) renderBulkReview();
         if (isVid) { if (n % 10 === 0) await yieldUi(); continue; }
@@ -3544,12 +3570,12 @@ function bulkFinalTitle(title, it) {
 // La identidad de un remix se determina por título + versión, nunca por el peso del archivo.
 function bulkDuplicateKey(title, it = {}) {
     const finalTitle = bulkFinalTitle(title, it);
-    const version = detectCatalogVersion(finalTitle).join(' · ');
-    return normalizeText(finalTitle) + '||' + normalizeText(version);
+    const vers = detectCatalogVersion(finalTitle); if (it.isMashup && !vers.includes('Mashup')) vers.push('Mashup');
+    return normalizeText(finalTitle) + '||' + normalizeText(vers.join(' · '));
 }
 function bulkExistingDuplicateKey(track) {
     const title = String(track.title || '');
-    const version = track.catalogVersion || detectCatalogVersion(title).join(' · ');
+    const version = track.catalogVersion || (detectCatalogVersion(title).concat(normalizeText(track.genre) === 'mashup' ? ['Mashup'] : [])).join(' · ');
     return normalizeText(title) + '||' + normalizeText(version);
 }
 async function processBulkUpload() {
@@ -3625,7 +3651,8 @@ async function processBulkUpload() {
                 }
                 const finalTitle = bulkFinalTitle(title, it);
                 const bpm = Number((title.match(/(\d{2,3})\s*bpm/i) || [])[1]) || it.bpm || null;
-                const detectedUploadVersion = detectCatalogVersion(f.name + ' ' + finalTitle).join(' · ');
+                const _vers = detectCatalogVersion(f.name + ' ' + finalTitle); if (it.isMashup && !_vers.includes('Mashup')) _vers.push('Mashup');
+                const detectedUploadVersion = _vers.join(' · ');
                 const ins = await sb.from('tracks').insert({ ...(updSel ? { update_year: updSel.year, update_month: updSel.month, update_name: updSel.name } : {}), ...(hasSizeCol ? { file_size: f.size } : {}), title: finalTitle, artist: '', portal: (VIDEO_EXTS.includes(ext) ? 'VIDEOS' : portal), genre: it.genre || bulkFallbackGenre(), bpm, storage_path: path, ext, version: detectedUploadVersion || null,
                     musical_key: it.musicalKey || null, camelot_key: it.camelotKey || null, duration_seconds: it.duration || null,
                     key_analysis_status: it.musicalKey ? 'analyzed' : 'pending', key_analyzed_at: it.musicalKey ? new Date().toISOString() : null });
@@ -4293,8 +4320,26 @@ function djShowTab(name){
 // ===== CLASIFICACION EN LOTE DE GENEROS PARA ARCHIVOS YA PUBLICADOS =====
 let djGenreMatches=[];
 let djGenreRunning=false;
-function djGenreScanCatalog(){
+let djGenreScanning=false;
+// Lee la etiqueta ID3 del MP3 ya publicado (solo los primeros 512 KB) y devuelve el género que encuentre.
+async function djGenreFromFileTag(t){
+ if(t._tagGenre!==undefined)return t._tagGenre;
+ if(!t.path||String(t.ext||'mp3').toLowerCase()!=='mp3'){t._tagGenre='';return '';}
+ const url=await djTimeout(signedUrl(t.path,3600),20000,'enlace de descarga');
+ const r=await djFetchBlob(url,{headers:{Range:'bytes=0-524287'}},30000,true);
+ if(r.status===200)throw new Error('NORANGE');
+ if(r.status!==206||!r.blob)throw new Error('sin rango ('+r.status+')');
+ const tag=await readId3(new File([r.blob],'x.mp3'));
+ t._tagGenre=matchGenre(tag.genre)||matchGenre([tag.title,tag.artist,tag.album].join(' '))||'';
+ return t._tagGenre;
+}
+async function djGenreScanCatalog(){
  if(!isAdmin){alert('Solo el administrador puede organizar los géneros.');return;}
+ if(djGenreScanning)return;
+ djGenreScanning=true;
+ try{await djGenreScanCatalogRun();}finally{djGenreScanning=false;}
+}
+async function djGenreScanCatalogRun(){
  const counts={},matches=[],unmatched=[];
  for(const t of allRemixes){
   if(isVideoTrack(t))continue;
@@ -4303,6 +4348,27 @@ function djGenreScanCatalog(){
   const detected=matchGenre([filename,t.title].filter(Boolean).join(' '));
   if(detected){counts[detected]=(counts[detected]||0)+1;if(detected!==t.genre)matches.push({track:t,genre:detected,previous:t.genre||'Sin género'});}
   else unmatched.push(t);
+ }
+ // Los Mashup ya subidos no traen el género en el nombre: se lee la etiqueta del propio archivo.
+ {
+  const noteEl=document.getElementById('djGenreNotice');
+  const isMash=t=>{const g=normalizeText(t.genre);return g==='mashup'||g==='';};
+  const todo=unmatched.filter(isMash);
+  let done=0,found=0,noRange=0,failed=0,tagOff=false;
+  const queue=todo.slice();
+  const worker=async()=>{
+   while(queue.length&&!tagOff){
+    const t=queue.shift();
+    try{
+     const g=await djGenreFromFileTag(t);
+     if(g){found++;counts[g]=(counts[g]||0)+1;if(g!==t.genre)matches.push({track:t,genre:g,previous:t.genre||'Sin género'});const i=unmatched.indexOf(t);if(i>=0)unmatched.splice(i,1);}
+    }catch(e){if(e&&e.message==='NORANGE'){noRange++;if(noRange>=3&&!found)tagOff=true;}else failed++;}
+    done++;
+    if(noteEl&&(done%10===0||done===todo.length))noteEl.textContent=`Leyendo etiquetas de los Mashup: ${done}/${todo.length} · ${found} con género encontrado`;
+   }
+  };
+  if(todo.length){if(noteEl)noteEl.textContent=`Leyendo etiquetas de ${todo.length} Mashup…`;await Promise.all(Array.from({length:6},worker));}
+  if(tagOff&&noteEl)noteEl.textContent='El almacenamiento no permite leer las etiquetas de los archivos.';
  }
  djGenreMatches=matches;
  const total=Object.values(counts).reduce((a,b)=>a+b,0);
