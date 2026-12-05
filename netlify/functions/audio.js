@@ -182,14 +182,42 @@ function id3Total(h) {
   return 10 + size + ((h[3] === 4 && (h[5] & 0x10)) ? 10 : 0);
 }
 
-// Byte donde empieza el audio real de un MP3 (justo después de su etiqueta ID3). 0 si no hay etiqueta o no se pudo leer.
-async function inicioAudioMp3(base) {
-  try {
-    const r = await fetch(presign({ ...base, method: 'GET', expires: 60 }), { headers: { Range: 'bytes=0-9' } });
-    if (r.status !== 206) { try { await r.body.cancel(); } catch (_) {} return 0; } // sin soporte de rangos: no se lee el archivo
-    const total = id3Total(Buffer.from(await r.arrayBuffer()));
-    return total > 0 && total < 64 * 1024 * 1024 ? total : 0;
-  } catch (e) { console.error('[audio] id3:', e.message); return 0; }
+// Caché en memoria (solo vive mientras la función está "caliente"): el preview de una canción es igual para todos.
+const PREVIEW_CACHE = new Map(); // path -> data URL
+const PREVIEW_CACHE_MAX = 20;
+function cacheGet(p) { return PREVIEW_CACHE.get(p) || null; }
+function cacheSet(p, v) {
+  if (PREVIEW_CACHE.size >= PREVIEW_CACHE_MAX) PREVIEW_CACHE.delete(PREVIEW_CACHE.keys().next().value);
+  PREVIEW_CACHE.set(p, v);
+}
+
+// Lee el inicio del audio con UNA sola petición a B2 (antes eran dos: una de 10 bytes para el ID3 y otra para el trozo).
+// En MP3 se pide un margen extra para la etiqueta ID3 habitual; solo si la etiqueta es enorme se hace una segunda petición.
+async function leerPreviewAudio(base, ext) {
+  const limit = PREVIEW_BYTES_BY_EXT[ext] || PREVIEW_BYTES;
+  const margen = ext === 'mp3' ? 256 * 1024 : 0;
+  const pedido = limit + margen;
+  const pedir = (from, to) => fetch(presign({ ...base, method: 'GET', expires: 60 }), { headers: { Range: `bytes=${from}-${to}` } });
+
+  const r = await pedir(0, pedido - 1);
+  if (r.status !== 206 && r.status !== 200) throw new Error('Backblaze ' + r.status);
+  if (r.status === 200) {
+    // El servidor ignoró el rango: si el archivo es grande, NO se lee entero.
+    const len = parseInt(r.headers.get('content-length') || '0', 10) || 0;
+    if (!len || len > pedido) { try { await r.body.cancel(); } catch (_) {} throw new Error('Rango no soportado'); }
+  }
+  const buf = Buffer.from(await r.arrayBuffer());
+  if (ext !== 'mp3') return buf.subarray(0, limit);
+
+  let start = id3Total(buf);
+  if (start >= 64 * 1024 * 1024) start = 0;
+  const archivoTerminaAqui = buf.length < pedido; // el archivo entero cabe en lo leído
+  if (start + limit <= buf.length || archivoTerminaAqui) return buf.subarray(start, start + limit);
+
+  // Etiqueta ID3 grande (carátula, Serato...): segunda petición desde donde empieza el audio real.
+  const r2 = await pedir(start, start + limit - 1);
+  if (r2.status !== 206) { try { await r2.body.cancel(); } catch (_) {} throw new Error('Rango no soportado'); }
+  return Buffer.from(await r2.arrayBuffer());
 }
 
 // Vista previa para quien no es socio. NUNCA devuelve el archivo completo.
@@ -206,17 +234,12 @@ async function urlPreview(cfg, base, path) {
     return presign({ ...pvBase, method: 'GET', expires: 3600 });
   }
 
-  const limit = PREVIEW_BYTES_BY_EXT[ext] || PREVIEW_BYTES;
-  const start = ext === 'mp3' ? await inicioAudioMp3(base) : 0; // en MP3 se salta la etiqueta ID3 y se recorta el audio de verdad
-  const r = await fetch(presign({ ...base, method: 'GET', expires: 60 }), { headers: { Range: `bytes=${start}-${start + limit - 1}` } });
-  if (r.status !== 206 && r.status !== 200) throw new Error('Backblaze ' + r.status);
-  if (r.status === 200) {
-    // El servidor ignoró el rango: si el archivo es grande, NO se lee entero.
-    const len = parseInt(r.headers.get('content-length') || '0', 10) || 0;
-    if (!len || len > limit) { try { await r.body.cancel(); } catch (_) {} throw new Error('Rango no soportado'); }
-  }
-  const buf = Buffer.from(await r.arrayBuffer());
-  return `data:${MIME[ext] || 'audio/mpeg'};base64,${buf.toString('base64')}`;
+  const hit = cacheGet(path);
+  if (hit) return hit;
+  const buf = await leerPreviewAudio(base, ext);
+  const url = `data:${MIME[ext] || 'audio/mpeg'};base64,${buf.toString('base64')}`;
+  cacheSet(path, url);
+  return url;
 }
 
 exports.handler = async (event) => {
@@ -227,17 +250,27 @@ exports.handler = async (event) => {
 
   if (!PATH_RE.test(String(path || '')) || String(path).includes('..')) return reply(400, { error: 'Ruta no válida' });
 
+  let cfg;
+  try { cfg = b2Config(); } catch (e) { console.error('[audio] ' + e.message); return reply(500, { error: e.message }); }
+  const objPath = `/${cfg.bucket}/${path}`;
+  const base = { host: cfg.host, path: objPath, accessKey: cfg.accessKey, secret: cfg.secret, region: cfg.region };
+
+  const hasAuth = /^Bearer\s+\S+/.test(event.headers.authorization || event.headers.Authorization || '');
+
+  // Para "play" se lanzan EN PARALELO la verificación de sesión, el contador de vistas previas y la lectura del
+  // preview en B2, en vez de una tras otra. La lectura especulativa solo se hace cuando es probable que sea preview
+  // (visitante sin sesión, o el cliente avisa con hint:'preview'); si luego resulta ser socio, simplemente se descarta.
+  // La decisión final sigue siendo del servidor: nada se entrega sin comprobar sesión y límites.
+  const speculative = action === 'play' && !PREVIEW_PATH_RE.test(path) && (!hasAuth || body.hint === 'preview');
+  const previewP = speculative ? urlPreview(cfg, base, path).then(v => ({ v }), e => ({ e })) : null;
+  const ipP = (action === 'play' && !hasAuth && PREVIEW_IP_LIMIT > 0) ? consumirVistaPrevia(event) : null;
+
   // La vista previa ("play") está abierta a visitantes sin cuenta: user puede ser null.
   // Todo lo demás (descargar, subir, borrar) exige sesión.
   let user = null;
   try { user = await getUser(event); }
   catch (e) { if (action !== 'play') return reply(502, { error: 'No se pudo verificar la sesión (' + e.message + ')' }); }
   if (!user && action !== 'play') return reply(401, { error: 'Debes iniciar sesión.' });
-
-  let cfg;
-  try { cfg = b2Config(); } catch (e) { console.error('[audio] ' + e.message); return reply(500, { error: e.message }); }
-  const objPath = `/${cfg.bucket}/${path}`;
-  const base = { host: cfg.host, path: objPath, accessKey: cfg.accessKey, secret: cfg.secret, region: cfg.region };
 
   if (action === 'play') {
     // Socios y administradores: archivo completo. Los clips pv- ya son preview.
@@ -246,12 +279,14 @@ exports.handler = async (event) => {
     }
     // Visitantes sin cuenta: máximo PREVIEW_IP_LIMIT vistas previas por IP al día (si no se puede contar, se permite).
     if (!user && PREVIEW_IP_LIMIT > 0) {
-      const ok = await consumirVistaPrevia(event);
+      const ok = await (ipP || consumirVistaPrevia(event));
       if (ok === false) return reply(429, { code: 'preview_limit', error: 'Ya usaste tus ' + PREVIEW_IP_LIMIT + ' vistas previas gratis de hoy. Crea tu cuenta y hazte socio para escuchar completo.' });
     }
     // Visitantes sin cuenta y usuarios sin membresía: solo vista previa.
     try {
-      return reply(200, { url: await urlPreview(cfg, base, path), preview: true });
+      const res = previewP ? await previewP : { v: await urlPreview(cfg, base, path) };
+      if (res.e) throw res.e;
+      return reply(200, { url: res.v, preview: true });
     } catch (e) {
       console.error('[audio] preview:', e.message, path);
       return reply(404, { error: 'La vista previa no está disponible para este archivo. Hazte socio para escucharlo completo.' });
