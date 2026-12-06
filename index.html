@@ -2439,17 +2439,26 @@ function filterByDj(name) {
         function openPaywallModal() { document.getElementById('paywallModal').classList.remove('hidden'); }
         function closePaywallModal() { document.getElementById('paywallModal').classList.add('hidden'); }
         function fillArchiveYears() {
-            const sel = document.getElementById('bulkArchiveYear'); if (!sel || sel.options.length) return;
+            const sel = document.getElementById('bulkArchiveYear'); if (!sel) return;
+            const current = sel.value;
             let h = '<option value="">Normal (fecha de hoy)</option>';
-            for (let y = 2024; y >= 2012; y--) h += `<option value="${y}">${y}</option>`;
+            for (let y = 2027; y >= 2012; y--) h += `<option value="${y}">${y}</option>`;
             sel.innerHTML = h;
+            if (current && Number(current) >= 2012 && Number(current) <= 2027) sel.value = current;
         }
         function readArchiveDate() {
-            const y = Number((document.getElementById('bulkArchiveYear') || {}).value) || 0;
+            const yearEl = document.getElementById('bulkArchiveYear');
+            const monthEl = document.getElementById('bulkArchiveMonth');
+            const y = Number(yearEl && yearEl.value) || 0;
             if (!y) return null;
-            const m = Number((document.getElementById('bulkArchiveMonth') || {}).value) || 1;
-            // fecha fija y a mediodía UTC para que ninguna zona horaria la mueva de día
-            return { year: y, month: m, iso: `${y}-${String(m).padStart(2, '0')}-01T12:00:00Z` };
+            const rawMonth = monthEl ? monthEl.value : '';
+            const m = Number(rawMonth);
+            if (!Number.isInteger(m) || m < 1 || m > 12) {
+                throw new Error('Selecciona un mes específico (enero–diciembre) para asignar el archivo antiguo al año ' + y + '.');
+            }
+            // Guardar el primer día del mes seleccionado a mediodía UTC; evita desfases por zona horaria.
+            const iso = new Date(Date.UTC(y, m - 1, 1, 12, 0, 0)).toISOString();
+            return { year: y, month: m, iso, label: `${y}-${String(m).padStart(2, '0')}` };
         }
         function openBulkModal() { 
             try { fillArchiveYears(); } catch (_) {}
@@ -3707,8 +3716,9 @@ async function processBulkUpload() {
     if (files.length > 50 && !confirm(`Se subirán ${files.length} archivos uno por uno. Mantén esta pestaña abierta; puedes detener el lote cuando quieras. ¿Continuar?`)) return;
     if (!sb) { alert('La conexión con la base de datos no está configurada.'); return; }
     const updSel = updReadUploadSelection(); if (updSel && updSel.error) { alert(updSel.error); return; }
-    const archive = readArchiveDate();
-    if (archive && !confirm(`Estas canciones se guardarán como ARCHIVO ANTIGUO con fecha ${archive.year}-${String(archive.month).padStart(2, '0')} (no con la fecha de hoy). ¿Continuar?`)) return;
+    let archive;
+    try { archive = readArchiveDate(); } catch (archiveErr) { alert(archiveErr.message); return; }
+    if (archive && !confirm(`Estas canciones se guardarán en el catálogo y filtro histórico ${archive.label} (fecha ${archive.label}-01; no la fecha de hoy). ¿Continuar?`)) return;
     let total = files.length; const itemMap = new Map(bulkItems.map(x => [x.file, x])), sleep = ms => new Promise(r => setTimeout(r, ms));
     const dupNames = [], noGenreNames = [], dupToTag = []; let hasSizeCol = false;
     const stopBtn = document.getElementById('uploadStopBtn');
