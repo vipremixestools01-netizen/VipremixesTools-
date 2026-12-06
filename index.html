@@ -461,6 +461,78 @@
         html, body { max-width:100%; overflow-x:hidden; }
         main.flex-1, #mainViewContainer { min-width:0; max-width:100%; }
         table:has(#tracksTableBody) th:nth-child(3), #tracksTableBody tr > td:nth-child(3) { min-width:200px; }
+
+/* ===== Header unificado: descarga, WhatsApp, DJ Studio y acceso en una sola fila ===== */
+@media (min-width: 0px) {
+  body > header { flex-wrap: wrap !important; }
+  body > header > div:first-child { flex: 0 0 auto; }
+  body > header > div:nth-child(2) {
+    display:flex !important;
+    flex:1 1 0 !important;
+    min-width:0 !important;
+    align-items:center !important;
+    justify-content:flex-start !important;
+    flex-wrap:nowrap !important;
+    gap:16px !important;
+    overflow:hidden;
+    padding:8px 16px !important;
+  }
+  body > header > div:nth-child(2) > nav {
+    display:flex !important;
+    flex:1 1 auto !important;
+    min-width:0 !important;
+    align-items:center !important;
+    justify-content:flex-start !important;
+    flex-wrap:nowrap !important;
+    gap:clamp(12px,1.35vw,22px) !important;
+    margin:0 !important;
+    padding:0 !important;
+    overflow-x:auto !important;
+    overflow-y:hidden !important;
+    white-space:nowrap !important;
+    scrollbar-width:none;
+    -webkit-overflow-scrolling:touch;
+  }
+  body > header > div:nth-child(2) > nav::-webkit-scrollbar { display:none; }
+  body > header > div:nth-child(2) > nav > * { flex:0 0 auto !important; }
+  body > header #authHeaderContainer {
+    display:flex !important;
+    flex:0 0 auto !important;
+    align-items:center !important;
+    flex-wrap:nowrap !important;
+    gap:10px !important;
+    margin:0 0 0 4px !important;
+    white-space:nowrap !important;
+  }
+  body > header #authHeaderContainer button {
+    flex:0 0 auto !important;
+    white-space:nowrap !important;
+    padding:8px 14px !important;
+  }
+  body > nav.lg\\:hidden { display:none !important; }
+}
+@media (max-width: 1023px) {
+  body > header > div:first-child { flex:0 0 100% !important; min-width:0 !important; }
+  body > header > div:nth-child(2) {
+    flex:1 1 100% !important;
+    width:100% !important;
+    max-width:100% !important;
+    overflow-x:auto !important;
+    padding:8px 12px !important;
+    gap:14px !important;
+  }
+  body > header > div:nth-child(2) > nav { flex:0 0 auto !important; max-width:calc(100vw - 190px); gap:16px !important; }
+  body > header #authHeaderContainer { margin-left:auto !important; }
+}
+@media (max-width: 479px) {
+  body > header { flex-wrap:wrap !important; }
+  body > header > div:first-child { flex:0 0 100% !important; }
+  body > header > div:nth-child(2) { flex:1 1 100% !important; justify-content:flex-start !important; }
+  body > header > div:nth-child(2) > nav { max-width:calc(100vw - 170px) !important; }
+  body > header #authHeaderContainer { gap:6px !important; }
+  body > header #authHeaderContainer button { padding:7px 10px !important; font-size:12px !important; }
+}
+
     </style>
 </head>
 <body class="bg-brand-bg text-slate-800 min-h-screen flex flex-col selection:bg-brand-crimson selection:text-white">
