@@ -432,6 +432,16 @@
         #tracksTableBody .catalog-song-title { overflow:visible !important; text-overflow:clip !important; white-space:normal !important; overflow-wrap:break-word !important; word-break:normal !important; -webkit-line-clamp:unset !important; }
         @media(max-width:767px){ table:has(#tracksTableBody) th:nth-child(3), #tracksTableBody tr > td:nth-child(3) { min-width:0; width:auto; } }
 
+        
+        /* Header fix: keep App download beside auth buttons, never overlapping */
+        header > div:nth-child(2) { min-width:0 !important; }
+        header > div:nth-child(2) > nav { flex:1 1 0% !important; min-width:0 !important; overflow-x:auto !important; overflow-y:hidden !important; scrollbar-width:none; }
+        header > div:nth-child(2) > nav::-webkit-scrollbar { display:none; }
+        header .app-download-header { position:relative !important; z-index:2; flex:0 0 auto !important; margin:0 8px 0 10px !important; }
+        header #authHeaderContainer { position:relative !important; z-index:2; margin-left:0 !important; flex:0 0 auto !important; }
+        @media (min-width:1280px) { header > div:nth-child(2) > nav { overflow-x:auto !important; } }
+        @media (max-width:767px) { header .app-download-header { display:none !important; } }
+
         /* ===== Header: menu pegado al logo, auth a la derecha (como DaleMasBajo) ===== */
         header > div:nth-child(2) { justify-content:flex-start !important; gap:0 !important; padding-left:0 !important; padding-right:32px !important; }
         header > div:nth-child(2) > nav { margin-left:44px; gap:30px !important; flex-wrap:nowrap; white-space:nowrap; font-size:15px; font-weight:500; }
