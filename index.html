@@ -1306,7 +1306,7 @@
                 </div>
                 </div>
                 <div class="border border-brand-border rounded-xl p-3 bg-brand-cardBg" id="bulkArchiveBox">
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><i class="fa-solid fa-box-archive mr-1"></i> Archivo antiguo (remixes de 2012 a 2024)</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><i class="fa-solid fa-box-archive mr-1"></i> Archivo histórico (2012–2027: selecciona año y mes)</label>
                     <div class="grid grid-cols-2 gap-2 mb-2">
                         <select id="bulkArchiveYear" class="w-full bg-brand-cardBg border border-brand-border rounded-xl px-3 py-2.5 text-sm text-white"></select>
                         <select id="bulkArchiveMonth" class="w-full bg-brand-cardBg border border-brand-border rounded-xl px-3 py-2.5 text-sm text-white">
@@ -1314,7 +1314,7 @@
                             <option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option><option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option><option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
                         </select>
                     </div>
-                    <p class="text-[11px] text-slate-400">Si eliges un año, las canciones del lote se guardan con esa fecha antigua (no con la de hoy): no salen como nuevas, no entran al Top y quedan como archivo viejo en esa fecha. Déjalo en "Normal (fecha de hoy)" para una subida regular.</p>
+                    <p class="text-[11px] text-slate-400">Elige año y mes para asignar la fecha histórica exacta al lote. Esas canciones aparecerán en el filtro Mes/Año del catálogo (por ejemplo, Marzo 2024). Déjalo en "Normal (fecha de hoy)" para una subida regular.</p>
                 </div>
                 <div class="border border-brand-border rounded-xl p-3 bg-brand-cardBg">
                     <label class="block text-xs font-semibold text-slate-300 mb-1.5"><i class="fa-solid fa-folder-tree mr-1"></i> Asignar a un Update (opcional)</label>
@@ -2617,6 +2617,9 @@ async function loadTracks() {
         } catch (e) { track._searchText = normalizeText([track.title, track.artist, track.genre].join(' ')); }
     });
     // Cada paso va por separado: lo esencial del catálogo primero, lo demás después.
+    // Refrescar siempre el selector histórico con los registros recién leídos,
+    // para que los conteos de año/mes incluyan también el lote que acaba de subirse.
+    safeRun('Filtro histórico Mes/Año', renderMonthFilter);
     safeRun('Tabla del catálogo', renderTracksTable);
     safeRun('Barra de géneros', renderPortalsSidebar);
     safeRun('Contadores', updateSummaryCounts);
