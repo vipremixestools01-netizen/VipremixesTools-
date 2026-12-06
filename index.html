@@ -1281,7 +1281,7 @@
                         <option value="BPM Supreme">BPM Supreme</option><option value="Unlimited Latin">Unlimited Latin</option><option value="Heavy Hits">Heavy Hits</option><option value="TheMashup">TheMashup</option>
                     </select>
                 </div>
-                <div class="border border-brand-border rounded-xl p-3 bg-brand-cardBg space-y-2"><label class="block text-xs font-bold text-slate-200">Fecha del catálogo</label><select id="bulkDateMode" class="w-full bg-brand-panelBg border border-brand-border rounded-xl px-3 py-2 text-sm text-white"><option value="current">Publicar con fecha actual</option><option value="archive">Lote histórico (asignar fechas del año)</option></select><select id="bulkArchiveYear" class="hidden w-full bg-brand-panelBg border border-brand-border rounded-xl px-3 py-2 text-sm text-white"><option value="2012">2012</option><option value="2013">2013</option><option value="2014">2014</option><option value="2015">2015</option><option value="2016">2016</option><option value="2017">2017</option><option value="2018">2018</option><option value="2019">2019</option><option value="2020">2020</option><option value="2021">2021</option><option value="2022">2022</option><option value="2023">2023</option><option value="2024">2024</option></select><p class="text-[11px] text-slate-400">Las fechas del catálogo se distribuyen entre meses del año elegido; no representan fechas originales verificadas.</p></div>
+                <div class="border border-brand-border rounded-xl p-3 bg-brand-cardBg space-y-2"><label class="block text-xs font-bold text-slate-200">Fecha del catálogo</label><select id="bulkDateMode" class="w-full bg-brand-panelBg border border-brand-border rounded-xl px-3 py-2 text-sm text-white"><option value="current">Publicar con fecha actual</option><option value="archive">Lote histórico (asignar fechas del año)</option></select><select id="bulkArchiveYear" class="hidden w-full bg-brand-panelBg border border-brand-border rounded-xl px-3 py-2 text-sm text-white"><option value="2012">2012</option><option value="2013">2013</option><option value="2014">2014</option><option value="2015">2015</option><option value="2016">2016</option><option value="2017">2017</option><option value="2018">2018</option><option value="2019">2019</option><option value="2020">2020</option><option value="2021">2021</option><option value="2022">2022</option><option value="2023">2023</option><option value="2024">2024</option></select><select id="bulkArchiveMonth" class="hidden w-full bg-brand-panelBg border border-brand-border rounded-xl px-3 py-2 text-sm text-white"><option value="ALL">Todos los meses (distribuir)</option><option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option><option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option><option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option></select><p class="text-[11px] text-slate-400">Elige año y mes (o todos los meses); no representan fechas originales verificadas.</p></div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-300 mb-1.5">Si no se detecta el género (carpeta, etiqueta, álbum o nombre)</label>
                     <select id="bulkNoGenreMode" class="w-full bg-brand-cardBg border border-brand-border rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-brand-crimson">
@@ -3647,7 +3647,8 @@ function bulkDuplicateKey(title, it = {}) {
     const finalTitle = bulkFinalTitle(title, it);
                 const archiveMode = document.getElementById('bulkDateMode')?.value === 'archive';
                 const archiveYear = Number(document.getElementById('bulkArchiveYear')?.value || 2012);
-                const archiveMonth = (i % 12) + 1;
+                const chosenArchiveMonth = document.getElementById('bulkArchiveMonth')?.value || 'ALL';
+                const archiveMonth = chosenArchiveMonth === 'ALL' ? (i % 12) + 1 : Number(chosenArchiveMonth);
                 const archiveDay = ((Math.floor(i / 12) * 7 + i * 3) % 28) + 1;
                 const catalogCreatedAt = archiveMode ? new Date(Date.UTC(archiveYear, archiveMonth - 1, archiveDay, 12)).toISOString() : undefined;
     const vers = detectCatalogVersion(finalTitle); if (it.isMashup && !vers.includes('Mashup')) vers.push('Mashup');
@@ -3658,7 +3659,7 @@ function bulkExistingDuplicateKey(track) {
     const version = track.catalogVersion || (detectCatalogVersion(title).concat(normalizeText(track.genre) === 'mashup' ? ['Mashup'] : [])).join(' · ');
     return normalizeText(title) + '||' + normalizeText(version);
 }
-async document.getElementById('bulkDateMode')?.addEventListener('change',function(){const y=document.getElementById('bulkArchiveYear');if(y)y.classList.toggle('hidden',this.value!=='archive');});
+async document.getElementById('bulkDateMode')?.addEventListener('change',function(){const y=document.getElementById('bulkArchiveYear');if(y)y.classList.toggle('hidden',this.value!=='archive');const m=document.getElementById('bulkArchiveMonth');if(m)m.classList.toggle('hidden',this.value!=='archive');});
 function processBulkUpload() {
     if (!isAdmin) { alert('Acceso denegado.'); return; }
     const portal = bulkPortalTarget.value, genre = bulkGenreTarget.value;
