@@ -2898,15 +2898,21 @@ async function handleResetSubmit(e) {
 async function logoutUser() {
     try {
         if (!sb) throw new Error('Supabase no está configurado.');
-        const { error } = await sb.auth.signOut({ scope: 'local' });
-        if (error) throw error;
+        // Algunas versiones de Supabase devuelven AuthSessionMissingError
+        // cuando el token ya expiró o fue borrado. Eso equivale a estar desconectado.
+        const { data: sessionData } = await sb.auth.getSession();
+        if (sessionData && sessionData.session) {
+            const { error } = await sb.auth.signOut({ scope: 'local' });
+            if (error && error.name !== 'AuthSessionMissingError' && error.code !== 'session_not_found') throw error;
+        }
         currentUser = null; isAdmin = false;
-        localStorage.removeItem('vip_is_admin');
-        localStorage.removeItem('vip_current_user');
+        try { localStorage.removeItem('vip_is_admin'); localStorage.removeItem('vip_current_user'); } catch (_) {}
         try { if (audioPlayer) audioPlayer.pause(); } catch (_) {}
         isPlaying = false; currentPlayingId = null;
         try { updatePlayPauseUI(); } catch (_) {}
-        await loadSession();
+        // No recargar el perfil tras signOut: ya se confirmó el estado desconectado.
+        try { safeRun('Cabecera de usuario', updateAuthHeader); } catch (_) {}
+        try { if (typeof djAnalyzeRefreshUI === 'function') djAnalyzeRefreshUI(); } catch (_) {}
         resetFilters();
         showToast('Sesión cerrada correctamente.');
     } catch (e) {
