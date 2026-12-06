@@ -2554,7 +2554,7 @@ function toggleFavorite(i) {
     saveToLocalStorage(); renderTracksTable();
 }
 
-const TRACK_COLS = 'id,title,artist,remixer,portal,genre,bpm,created_at,storage_path,ext,file_size,musical_key,camelot_key,duration_seconds,key_analysis_status,rating,rating_status,cover_url,version,popularity,release_date,pop_status,pop_matched,update_year,update_month,update_name';
+const TRACK_COLS = 'id,title,artist,remixer,portal,genre,bpm,created_at,catalog_date,storage_path,ext,file_size,musical_key,camelot_key,duration_seconds,key_analysis_status,rating,rating_status,cover_url,version,popularity,release_date,pop_status,pop_matched,update_year,update_month,update_name';
 async function fetchTrackPage(from, cols, withCount) {
     return sb.from('tracks').select(cols, withCount ? { count: 'exact' } : undefined)
         .order('created_at', { ascending: false }).order('id', { ascending: true }).range(from, from + 999);
@@ -2579,7 +2579,7 @@ async function loadTracks() {
     }
     if (error) { console.error('loadTracks:', error); alert('No se pudo cargar el catálogo: ' + error.message); return; }
     allRemixes = (Array.isArray(data) ? data : []).map(t => ({ id: t.id, title: t.title || 'Sin título', remixer: t.remixer || '', artist: /anthonymejia/i.test(t.artist || '') ? '' : (t.artist || ''), portal: t.portal || '', genre: t.genre || '', bpm: t.bpm,
-        date: t.created_at ? String(t.created_at).slice(0, 10) : '', path: t.storage_path || '', ext: (t.ext || 'mp3').toLowerCase(), fileSize: Number(t.file_size) || 0, musicalKey: t.musical_key || '', camelotKey: t.camelot_key || '', duration: t.duration_seconds || null, keyStatus: t.key_analysis_status || 'pending', rating: t.rating || '', ratingStatus: t.rating_status || '', popularity: Number(t.popularity) || 0, releaseDate: t.release_date || '', popStatus: t.pop_status || '', popMatched: t.pop_matched || '', catalogVersion: t.version || '', updYear: Number(t.update_year) || 0, updMonth: Number(t.update_month) || 0, updName: t.update_name || '', coverUrl: safeMediaUrl(t.cover_url, DEFAULT_COVER), isVip: true, isFavorite: favs.includes(t.id) }));
+        date: (t.catalog_date || t.created_at) ? String(t.catalog_date || t.created_at).slice(0, 10) : '', uploadedAt: t.created_at ? String(t.created_at).slice(0, 10) : '', path: t.storage_path || '', ext: (t.ext || 'mp3').toLowerCase(), fileSize: Number(t.file_size) || 0, musicalKey: t.musical_key || '', camelotKey: t.camelot_key || '', duration: t.duration_seconds || null, keyStatus: t.key_analysis_status || 'pending', rating: t.rating || '', ratingStatus: t.rating_status || '', popularity: Number(t.popularity) || 0, releaseDate: t.release_date || '', popStatus: t.pop_status || '', popMatched: t.pop_matched || '', catalogVersion: t.version || '', updYear: Number(t.update_year) || 0, updMonth: Number(t.update_month) || 0, updName: t.update_name || '', coverUrl: safeMediaUrl(t.cover_url, DEFAULT_COVER), isVip: true, isFavorite: favs.includes(t.id) }));
     // Índice de búsqueda precalculado: evita normalizar y analizar cada canción en cada tecla.
     allRemixes.forEach(track => {
         try {
@@ -3650,7 +3650,7 @@ function bulkDuplicateKey(title, it = {}) {
                 const chosenArchiveMonth = document.getElementById('bulkArchiveMonth')?.value || 'ALL';
                 const archiveMonth = chosenArchiveMonth === 'ALL' ? (i % 12) + 1 : Number(chosenArchiveMonth);
                 const archiveDay = ((Math.floor(i / 12) * 7 + i * 3) % 28) + 1;
-                const catalogCreatedAt = archiveMode ? new Date(Date.UTC(archiveYear, archiveMonth - 1, archiveDay, 12)).toISOString() : undefined;
+                const catalogDate = archiveMode ? new Date(Date.UTC(archiveYear, archiveMonth - 1, archiveDay, 12)).toISOString().slice(0,10) : undefined;
     const vers = detectCatalogVersion(finalTitle); if (it.isMashup && !vers.includes('Mashup')) vers.push('Mashup');
     return normalizeText(finalTitle) + '||' + normalizeText(vers.join(' · '));
 }
@@ -3676,6 +3676,7 @@ function processBulkUpload() {
     if (skipped && !confirm(`${skipped} archivo(s) con formato no admitido se omitirán. ¿Continuar con los ${files.length} restantes?`)) return;
     if (files.length > 50 && !confirm(`Se subirán ${files.length} archivos uno por uno. Mantén esta pestaña abierta; puedes detener el lote cuando quieras. ¿Continuar?`)) return;
     if (!sb) { alert('La conexión con la base de datos no está configurada.'); return; }
+    if (document.getElementById('bulkDateMode')?.value === 'archive') { const probe = await sb.from('tracks').select('catalog_date').limit(1); if (probe.error) { alert('Para usar fechas históricas sin alterar las estadísticas de subida, agrega primero esta columna en Supabase SQL Editor:\n\nALTER TABLE public.tracks ADD COLUMN IF NOT EXISTS catalog_date date;'); return; } }
     const updSel = updReadUploadSelection(); if (updSel && updSel.error) { alert(updSel.error); return; }
     let total = files.length; const itemMap = new Map(bulkItems.map(x => [x.file, x])), sleep = ms => new Promise(r => setTimeout(r, ms));
     const dupNames = [], noGenreNames = [], dupToTag = []; let hasSizeCol = false;
@@ -3735,7 +3736,7 @@ function processBulkUpload() {
                 const bpm = Number((title.match(/(\d{2,3})\s*bpm/i) || [])[1]) || it.bpm || null;
                 const _vers = detectCatalogVersion(f.name + ' ' + finalTitle); if (it.isMashup && !_vers.includes('Mashup')) _vers.push('Mashup');
                 const detectedUploadVersion = _vers.join(' · ');
-                const ins = await sb.from('tracks').insert({ ...(catalogCreatedAt ? { created_at: catalogCreatedAt } : {}), ...(updSel ? { update_year: updSel.year, update_month: updSel.month, update_name: updSel.name } : {}), ...(hasSizeCol ? { file_size: f.size } : {}), title: finalTitle, artist: '', portal: (VIDEO_EXTS.includes(ext) ? 'VIDEOS' : portal), genre: it.genre || bulkFallbackGenre(), bpm, storage_path: path, ext, version: detectedUploadVersion || null,
+                const ins = await sb.from('tracks').insert({ ...(catalogDate ? { catalog_date: catalogDate } : {}), ...(updSel ? { update_year: updSel.year, update_month: updSel.month, update_name: updSel.name } : {}), ...(hasSizeCol ? { file_size: f.size } : {}), title: finalTitle, artist: '', portal: (VIDEO_EXTS.includes(ext) ? 'VIDEOS' : portal), genre: it.genre || bulkFallbackGenre(), bpm, storage_path: path, ext, version: detectedUploadVersion || null,
                     musical_key: it.musicalKey || null, camelot_key: it.camelotKey || null, duration_seconds: it.duration || null,
                     key_analysis_status: it.musicalKey ? 'analyzed' : 'pending', key_analyzed_at: it.musicalKey ? new Date().toISOString() : null });
                 if (ins.error) throw new Error(ins.error.message);
