@@ -493,6 +493,27 @@
         main.flex-1, #mainViewContainer { min-width:0; max-width:100%; }
         table:has(#tracksTableBody) th:nth-child(3), #tracksTableBody tr > td:nth-child(3) { min-width:200px; }
     </style>
+
+    <style id="headerFitCss">
+        /* ===== Header: ningun boton encima de otro (ajuste automatico al ancho) ===== */
+        @media (min-width:1280px) {
+            header > div:nth-child(2) > nav { flex:1 1 0% !important; min-width:0 !important; }
+            header .app-download-header { white-space:nowrap; flex:0 0 auto !important; }
+            header #authHeaderContainer { flex:0 0 auto !important; }
+            /* Nivel 1: compacto (menos espacio, sin iconos) */
+            html.hdr-c1 header > div:first-child { min-width:0 !important; padding-left:20px !important; padding-right:20px !important; }
+            html.hdr-c1 header > div:nth-child(2) { padding-right:14px !important; }
+            html.hdr-c1 header > div:nth-child(2) > nav { margin-left:16px !important; gap:14px !important; font-size:13px !important; }
+            html.hdr-c1 header > div:nth-child(2) > nav a > i.fa-solid,
+            html.hdr-c1 header > div:nth-child(2) > nav a > i.fa-brands { display:none !important; }
+            html.hdr-c1 header .app-download-header { margin:0 8px !important; padding:8px 12px !important; font-size:13px !important; }
+            html.hdr-c1 header #authHeaderContainer button { padding:6px 12px !important; font-size:13px !important; }
+            /* Nivel 2: no cabe ni asi -> menu simple debajo del encabezado */
+            html.hdr-c2 header > div:nth-child(2) > nav { display:none !important; }
+            html.hdr-c2 header > div:nth-child(2) { justify-content:flex-end !important; padding:8px 14px !important; }
+            html.hdr-c2 body > nav.lg\:hidden { display:flex !important; }
+        }
+    </style>
 </head>
 <body class="bg-brand-bg text-slate-800 min-h-screen flex flex-col selection:bg-brand-crimson selection:text-white">
 
@@ -5296,5 +5317,33 @@ async function updDownloadLink(key) {
 })();
 </script>
 
+
+<script>
+/* Ajuste del encabezado: si el menu no cabe, se compacta y, si aun no cabe, pasa al menu simple. */
+(function () {
+    var root = document.documentElement, timer = null;
+    function fit() {
+        try {
+            var nav = document.querySelector('header > div:nth-child(2) > nav');
+            root.classList.remove('hdr-c1', 'hdr-c2');
+            if (!nav || window.innerWidth < 1280) return;
+            var over = function () { return nav.scrollWidth > nav.clientWidth + 1; };
+            if (!over()) return;
+            root.classList.add('hdr-c1');
+            if (!over()) return;
+            root.classList.add('hdr-c2');
+        } catch (e) { /* el encabezado nunca debe romper el resto de la web */ }
+    }
+    function later() { clearTimeout(timer); timer = setTimeout(fit, 60); }
+    window.addEventListener('resize', later);
+    window.addEventListener('load', later);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
+    var h = document.querySelector('header');
+    if (h && window.MutationObserver) {
+        new MutationObserver(later).observe(h, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+    }
+    later();
+})();
+</script>
 </body>
 </html>
