@@ -2457,7 +2457,9 @@ const _hash = location.hash || '';
 const cameFromConfirm = /type=signup/.test(_hash) || /type=email/.test(_hash);
 const confirmLinkFailed = /error_code=|error_description=/.test(_hash) && !/type=recovery/.test(_hash);
 const AUTH_REDIRECT = location.origin + location.pathname;
-const sb = configured ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+const sb = configured ? supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { storage: window.sessionStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+}) : null;
 
 // Recuperación de contraseña: al abrir el enlace del correo, Supabase dispara PASSWORD_RECOVERY
 if (sb) sb.auth.onAuthStateChange((event) => {
