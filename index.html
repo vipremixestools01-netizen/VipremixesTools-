@@ -1541,15 +1541,6 @@
             }
         }
         function closeNavFilters() { document.querySelectorAll('.nav-filter-menu').forEach(m => m.classList.add('hidden')); }
-        .month-all-option,.month-year-select,.month-year-toggle,.month-child-option{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;padding:9px 12px;border-radius:10px;font-size:13px;font-weight:600;color:var(--nav-text,#e2e8f0)}
-        .month-all-option:hover,.month-year-select:hover,.month-year-toggle:hover,.month-child-option:hover{background:rgba(59,130,246,.13)}
-        .month-year-group{border-bottom:1px solid rgba(148,163,184,.15);padding:3px 0}
-        .month-year-row{display:flex;gap:4px}
-        .month-year-select{flex:1}.month-year-select small,.month-child-option small{font-size:11px;opacity:.7;margin-left:12px}
-        .month-year-toggle{width:36px;justify-content:center;flex-shrink:0}
-        .month-year-children{padding:3px 0 6px 12px}
-        .month-child-option{font-weight:500;padding:7px 12px}
-        .month-all-option.active,.month-year-select.active,.month-child-option.active{background:#2563eb;color:#fff}
         function renderNavFilterMenu(menuId, label, options, selected, handler) {
             const menu = document.getElementById(menuId); if (!menu) return;
             menu.innerHTML = options.map(o => `<button type="button" class="${String(selected) === String(o.value) ? 'active' : ''}" onclick="${handler}(decodeURIComponent('${encodeURIComponent(String(o.value))}'));closeNavFilters()"><span>${escapeHtml(o.label)}</span>${o.count !== undefined ? `<small>${o.count}</small>` : ''}</button>`).join('');
@@ -3949,6 +3940,15 @@ function showPlansView() {
 .whatsapp-btn { bottom: calc(var(--player-h, 100px) + 14px) !important; position: fixed; right: 20px; bottom: 110px; width: 60px; height: 60px; background: #25D366; border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,.25); z-index: 40; transition: transform .2s; }
 .whatsapp-btn:hover { transform: scale(1.1); }
 @media (max-width: 767px) { .whatsapp-btn { bottom: 190px; right: 14px; width: 54px; height: 54px; } }
+        .month-all-option,.month-year-select,.month-year-toggle,.month-child-option{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;padding:9px 12px;border-radius:10px;font-size:13px;font-weight:600;color:var(--nav-text,#e2e8f0)}
+        .month-all-option:hover,.month-year-select:hover,.month-year-toggle:hover,.month-child-option:hover{background:rgba(59,130,246,.13)}
+        .month-year-group{border-bottom:1px solid rgba(148,163,184,.15);padding:3px 0}
+        .month-year-row{display:flex;gap:4px}
+        .month-year-select{flex:1}.month-year-select small,.month-child-option small{font-size:11px;opacity:.7;margin-left:12px}
+        .month-year-toggle{width:36px;justify-content:center;flex-shrink:0}
+        .month-year-children{padding:3px 0 6px 12px}
+        .month-child-option{font-weight:500;padding:7px 12px}
+        .month-all-option.active,.month-year-select.active,.month-child-option.active{background:#2563eb;color:#fff}
 </style>
 
 <script>
