@@ -1,5 +1,8 @@
 [build]
   publish = "."
 
+[build.environment]
+  SECRETS_SCAN_OMIT_KEYS = "R2_BUCKET"
+
 [functions]
   directory = "netlify/functions"
