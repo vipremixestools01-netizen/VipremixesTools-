@@ -2598,11 +2598,21 @@ async function loadTracks() {
 }
 
 async function loadSession() {
-    const { data: { session } } = await sb.auth.getSession();
+    if (!sb) throw new Error('Supabase no está inicializado.');
+    const { data: sessionData, error: sessionError } = await sb.auth.getSession();
+    if (sessionError) throw sessionError;
+    const session = sessionData && sessionData.session;
     currentUser = null; isAdmin = false;
     if (session) {
-        const { data: p } = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
-        currentUser = { id: session.user.id, username: (p && p.username) || session.user.email, membershipExpires: p && p.membership_expires };
+        // Un fallo de permisos al leer profiles no debe invalidar un login confirmado por Auth.
+        let p = null;
+        try {
+            const { data, error } = await sb.from('profiles').select('username,membership_expires,is_admin').eq('id', session.user.id).maybeSingle();
+            if (!error) p = data;
+            else console.warn('[VIP] Perfil no accesible; se usará la identidad Auth:', error.message);
+        } catch (profileError) { console.warn('[VIP] Perfil no disponible:', profileError); }
+        const meta = session.user.user_metadata || {};
+        currentUser = { id: session.user.id, username: (p && p.username) || meta.username || session.user.email || 'DJ', membershipExpires: p && p.membership_expires };
         isAdmin = !!(p && p.is_admin);
     }
     safeRun('Cabecera de usuario', updateAuthHeader); safeRun('Barra de géneros', renderPortalsSidebar); safeRun('Tabla del catálogo', renderTracksTable);
@@ -2899,13 +2909,14 @@ async function handleLoginSubmit(e) {
     e.preventDefault();
     const btn = document.getElementById('loginBtn');
     const resend = document.getElementById('loginResendBtn');
-    const email = loginEmail.value.trim().toLowerCase();
+    const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+    const password = document.getElementById('loginPassword').value;
     resend.classList.add('hidden');
     document.getElementById('loginMsg').classList.add('hidden');
     if (!sb || !configured) { showAuthMsg('loginMsg', 'El servicio de acceso no está configurado. Inténtalo más tarde.', false); return; }
-    btn.disabled = true; btn.textContent = 'Entrando…';
+    btn.disabled = true; btn.textContent = 'Verificando acceso…';
     try {
-        const { error } = await sb.auth.signInWithPassword({ email, password: loginPassword.value });
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
         if (error) {
             const m = error.message || '';
             if (/not confirmed/i.test(m)) {
@@ -2917,14 +2928,31 @@ async function handleLoginSubmit(e) {
                 showAuthMsg('loginMsg', 'Demasiados intentos. Espera un momento y vuelve a intentarlo.', false);
             } else {
                 console.error('Login:', error);
-                showAuthMsg('loginMsg', 'No se pudo iniciar sesión. Inténtalo de nuevo.', false);
+                showAuthMsg('loginMsg', 'Error de acceso: ' + (m || 'inténtalo de nuevo.'), false);
             }
             return;
         }
-        await loadSession();
-        loginPassword.value = '';
+        // Supabase aceptó las credenciales: el perfil no debe impedir establecer la sesión en la interfaz.
+        try { await loadSession(); }
+        catch (sessionError) {
+            console.error('[VIP] Login autenticado; fallo al hidratar sesión/perfil:', sessionError);
+            const user = (data && data.user) || (await sb.auth.getUser()).data.user;
+            if (!user) {
+                showAuthMsg('loginMsg', 'Se validó el acceso, pero no se pudo recuperar la sesión. Recarga y vuelve a intentar.', false);
+                return;
+            }
+            currentUser = { id: user.id, username: (user.user_metadata && user.user_metadata.username) || user.email || email, membershipExpires: null };
+            isAdmin = false;
+            updateAuthHeader();
+        }
+        document.getElementById('loginPassword').value = '';
         closeLoginModal();
         goToCatalog();
+        showToast('Sesión iniciada correctamente.');
+    } catch (loginError) {
+        console.error('[VIP] Excepción durante login:', loginError);
+        const m = (loginError && loginError.message) || '';
+        showAuthMsg('loginMsg', /fetch|network|load failed/i.test(m) ? 'No se pudo conectar con el servidor de acceso. Revisa tu conexión e inténtalo otra vez.' : 'Error al iniciar sesión. ' + m, false);
     } finally {
         btn.disabled = false; btn.textContent = 'Entrar a la Plataforma';
     }
