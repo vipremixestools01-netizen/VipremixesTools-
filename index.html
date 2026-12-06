@@ -1281,6 +1281,7 @@
                         <option value="BPM Supreme">BPM Supreme</option><option value="Unlimited Latin">Unlimited Latin</option><option value="Heavy Hits">Heavy Hits</option><option value="TheMashup">TheMashup</option>
                     </select>
                 </div>
+                <div class="border border-brand-border rounded-xl p-3 bg-brand-cardBg space-y-2"><label class="block text-xs font-bold text-slate-200">Fecha del catálogo</label><select id="bulkDateMode" class="w-full bg-brand-panelBg border border-brand-border rounded-xl px-3 py-2 text-sm text-white"><option value="current">Publicar con fecha actual</option><option value="archive">Lote histórico (asignar fechas del año)</option></select><select id="bulkArchiveYear" class="hidden w-full bg-brand-panelBg border border-brand-border rounded-xl px-3 py-2 text-sm text-white"><option value="2012">2012</option><option value="2013">2013</option><option value="2014">2014</option><option value="2015">2015</option><option value="2016">2016</option><option value="2017">2017</option><option value="2018">2018</option><option value="2019">2019</option><option value="2020">2020</option><option value="2021">2021</option><option value="2022">2022</option><option value="2023">2023</option><option value="2024">2024</option></select><p class="text-[11px] text-slate-400">Las fechas del catálogo se distribuyen entre meses del año elegido; no representan fechas originales verificadas.</p></div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-300 mb-1.5">Si no se detecta el género (carpeta, etiqueta, álbum o nombre)</label>
                     <select id="bulkNoGenreMode" class="w-full bg-brand-cardBg border border-brand-border rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-brand-crimson">
@@ -3644,6 +3645,11 @@ function bulkFinalTitle(title, it) {
 // La identidad de un remix se determina por título + versión, nunca por el peso del archivo.
 function bulkDuplicateKey(title, it = {}) {
     const finalTitle = bulkFinalTitle(title, it);
+                const archiveMode = document.getElementById('bulkDateMode')?.value === 'archive';
+                const archiveYear = Number(document.getElementById('bulkArchiveYear')?.value || 2012);
+                const archiveMonth = (i % 12) + 1;
+                const archiveDay = ((Math.floor(i / 12) * 7 + i * 3) % 28) + 1;
+                const catalogCreatedAt = archiveMode ? new Date(Date.UTC(archiveYear, archiveMonth - 1, archiveDay, 12)).toISOString() : undefined;
     const vers = detectCatalogVersion(finalTitle); if (it.isMashup && !vers.includes('Mashup')) vers.push('Mashup');
     return normalizeText(finalTitle) + '||' + normalizeText(vers.join(' · '));
 }
@@ -3652,7 +3658,8 @@ function bulkExistingDuplicateKey(track) {
     const version = track.catalogVersion || (detectCatalogVersion(title).concat(normalizeText(track.genre) === 'mashup' ? ['Mashup'] : [])).join(' · ');
     return normalizeText(title) + '||' + normalizeText(version);
 }
-async function processBulkUpload() {
+async document.getElementById('bulkDateMode')?.addEventListener('change',function(){const y=document.getElementById('bulkArchiveYear');if(y)y.classList.toggle('hidden',this.value!=='archive');});
+function processBulkUpload() {
     if (!isAdmin) { alert('Acceso denegado.'); return; }
     const portal = bulkPortalTarget.value, genre = bulkGenreTarget.value;
     const allFiles = bulkSourceFiles.slice();
@@ -3727,7 +3734,7 @@ async function processBulkUpload() {
                 const bpm = Number((title.match(/(\d{2,3})\s*bpm/i) || [])[1]) || it.bpm || null;
                 const _vers = detectCatalogVersion(f.name + ' ' + finalTitle); if (it.isMashup && !_vers.includes('Mashup')) _vers.push('Mashup');
                 const detectedUploadVersion = _vers.join(' · ');
-                const ins = await sb.from('tracks').insert({ ...(updSel ? { update_year: updSel.year, update_month: updSel.month, update_name: updSel.name } : {}), ...(hasSizeCol ? { file_size: f.size } : {}), title: finalTitle, artist: '', portal: (VIDEO_EXTS.includes(ext) ? 'VIDEOS' : portal), genre: it.genre || bulkFallbackGenre(), bpm, storage_path: path, ext, version: detectedUploadVersion || null,
+                const ins = await sb.from('tracks').insert({ ...(catalogCreatedAt ? { created_at: catalogCreatedAt } : {}), ...(updSel ? { update_year: updSel.year, update_month: updSel.month, update_name: updSel.name } : {}), ...(hasSizeCol ? { file_size: f.size } : {}), title: finalTitle, artist: '', portal: (VIDEO_EXTS.includes(ext) ? 'VIDEOS' : portal), genre: it.genre || bulkFallbackGenre(), bpm, storage_path: path, ext, version: detectedUploadVersion || null,
                     musical_key: it.musicalKey || null, camelot_key: it.camelotKey || null, duration_seconds: it.duration || null,
                     key_analysis_status: it.musicalKey ? 'analyzed' : 'pending', key_analyzed_at: it.musicalKey ? new Date().toISOString() : null });
                 if (ins.error) throw new Error(ins.error.message);
