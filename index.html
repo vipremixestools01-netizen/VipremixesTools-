@@ -1541,6 +1541,15 @@
             }
         }
         function closeNavFilters() { document.querySelectorAll('.nav-filter-menu').forEach(m => m.classList.add('hidden')); }
+        .month-all-option,.month-year-select,.month-year-toggle,.month-child-option{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;padding:9px 12px;border-radius:10px;font-size:13px;font-weight:600;color:var(--nav-text,#e2e8f0)}
+        .month-all-option:hover,.month-year-select:hover,.month-year-toggle:hover,.month-child-option:hover{background:rgba(59,130,246,.13)}
+        .month-year-group{border-bottom:1px solid rgba(148,163,184,.15);padding:3px 0}
+        .month-year-row{display:flex;gap:4px}
+        .month-year-select{flex:1}.month-year-select small,.month-child-option small{font-size:11px;opacity:.7;margin-left:12px}
+        .month-year-toggle{width:36px;justify-content:center;flex-shrink:0}
+        .month-year-children{padding:3px 0 6px 12px}
+        .month-child-option{font-weight:500;padding:7px 12px}
+        .month-all-option.active,.month-year-select.active,.month-child-option.active{background:#2563eb;color:#fff}
         function renderNavFilterMenu(menuId, label, options, selected, handler) {
             const menu = document.getElementById(menuId); if (!menu) return;
             menu.innerHTML = options.map(o => `<button type="button" class="${String(selected) === String(o.value) ? 'active' : ''}" onclick="${handler}(decodeURIComponent('${encodeURIComponent(String(o.value))}'));closeNavFilters()"><span>${escapeHtml(o.label)}</span>${o.count !== undefined ? `<small>${o.count}</small>` : ''}</button>`).join('');
@@ -1586,21 +1595,32 @@
 
         const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
         function monthLabel(ym) { const [y, m] = ym.split('-'); return `${MESES[parseInt(m, 10) - 1]} ${y}`; }
+        let expandedMonthYear = String(currentMonthFilter).slice(0,4) || String(new Date().getFullYear());
         function renderMonthFilter() {
             const select = document.getElementById('monthSelectFilter');
-            if (!select) return;
-            const nowYm = new Date().toLocaleDateString('en-CA').slice(0, 7);
+            const menu = document.getElementById('monthFilterMenu');
+            if (!select || !menu) return;
             const modePool = allRemixes.filter(r => currentMode === 'video' ? isVideoTrack(r) : !isVideoTrack(r));
-            const months = [...new Set(modePool.map(r => (r.date || '').slice(0, 7)).filter(Boolean))].sort().reverse();
-            let html = `<option value="ALL">Mes</option>`;
-            months.forEach(ym => {
-                const count = modePool.filter(r => (r.date || '').startsWith(ym)).length;
-                html += `<option value="${ym}" ${currentMonthFilter === ym ? 'selected' : ''}>${monthLabel(ym)}${ym === nowYm ? ' (este mes)' : ''} · ${count}</option>`;
-            });
-            select.innerHTML = html;
-            renderNavFilterMenu('monthFilterMenu','Mes',[{value:'ALL',label:'Todos los meses'},...months.map(ym=>({value:ym,label:monthLabel(ym)+(ym===nowYm?' (este mes)':'')+' · '+modePool.filter(r=>(r.date||'').startsWith(ym)).length}))],currentMonthFilter,'filterByMonth');
+            const years = Array.from({length:14},(_,i)=>String(2027-i)); // 2014–2027
+            const countPrefix = prefix => modePool.filter(r => String(r.date || '').startsWith(prefix)).length;
+            select.innerHTML = '<option value="ALL">Mes / Año</option>' + years.map(y => '<option value="'+y+'">'+y+'</option>').join('');
+            const selectedLabel = currentMonthFilter === 'ALL' ? 'Mes' : (currentMonthFilter.length === 4 ? currentMonthFilter : monthLabel(currentMonthFilter));
+            const trigger = document.querySelector('#monthFilterWrap .nav-filter-trigger');
+            if (trigger) trigger.innerHTML = escapeHtml(selectedLabel) + ' <i class="fa-solid fa-chevron-down"></i>';
+            menu.innerHTML = '<button type="button" class="month-all-option '+(currentMonthFilter==='ALL'?'active':'')+'" onclick="filterByMonth(\'ALL\');closeNavFilters()">Todos los meses y años</button>' +
+                years.map(year => {
+                    const open = expandedMonthYear === year;
+                    const yearCount = countPrefix(year);
+                    const monthsHtml = MESES.map((name,i) => {
+                        const ym = year+'-'+String(i+1).padStart(2,'0');
+                        const count = countPrefix(ym);
+                        return '<button type="button" class="month-child-option '+(currentMonthFilter===ym?'active':'')+'" onclick="filterByMonth(\''+ym+'\');closeNavFilters()"><span>'+name+'</span><small>'+count+'</small></button>';
+                    }).join('');
+                    return '<section class="month-year-group"><div class="month-year-row"><button type="button" class="month-year-select '+(currentMonthFilter===year?'active':'')+'" onclick="filterByMonth(\''+year+'\')"><span>'+year+'</span><small>'+yearCount+' canciones</small></button><button type="button" class="month-year-toggle" aria-label="Mostrar meses de '+year+'" onclick="toggleMonthYear(\''+year+'\')"><i class="fa-solid fa-chevron-'+(open?'up':'down')+'"></i></button></div><div class="month-year-children '+(open?'':'hidden')+'">'+monthsHtml+'</div></section>';
+                }).join('');
         }
-        function filterByMonth(ym) { currentMonthFilter = ym; renderTracksTable(); }
+        function toggleMonthYear(year) { expandedMonthYear = expandedMonthYear === year ? '' : year; renderMonthFilter(); }
+        function filterByMonth(ym) { currentMonthFilter = ym; if (ym !== 'ALL') expandedMonthYear = ym.slice(0,4); renderTracksTable(); renderMonthFilter(); }
         function renderRatingFilter() {
             const select = document.getElementById('ratingSelectFilter');
             if (!select) return;
