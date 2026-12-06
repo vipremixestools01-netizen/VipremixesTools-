@@ -1595,7 +1595,7 @@
 
         const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
         function monthLabel(ym) { const [y, m] = ym.split('-'); return `${MESES[parseInt(m, 10) - 1]} ${y}`; }
-        let expandedMonthYear = String(currentMonthFilter).slice(0,4) || String(new Date().getFullYear());
+        let expandedMonthYear = currentMonthFilter === 'ALL' ? String(new Date().getFullYear()) : String(currentMonthFilter).slice(0,4);
         function renderMonthFilter() {
             const select = document.getElementById('monthSelectFilter');
             const menu = document.getElementById('monthFilterMenu');
