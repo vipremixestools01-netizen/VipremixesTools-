@@ -442,7 +442,28 @@
         @media (min-width:1280px) { header > div:nth-child(2) > nav { overflow-x:auto !important; } }
         @media (max-width:767px) { header .app-download-header { display:none !important; } }
 
-        /* ===== Header: menu pegado al logo, auth a la derecha (como DaleMasBajo) ===== */
+        /* Header responsive: evitar que navegación y CTA se superpongan en anchos intermedios */
+        @media (max-width:1499px) {
+          header > div:nth-child(2) > nav { display:none !important; }
+          header > div:nth-child(2) { justify-content:flex-end !important; gap:8px !important; padding:8px 12px !important; }
+          header .app-download-header { flex:0 0 auto !important; margin:0 6px !important; padding:8px 11px !important; font-size:12px !important; }
+          header #authHeaderContainer { margin:0 !important; display:flex !important; flex:0 0 auto !important; gap:6px !important; }
+          header #authHeaderContainer button { white-space:nowrap !important; padding:7px 10px !important; font-size:12px !important; }
+          body > nav.lg\\:hidden { display:flex !important; }
+        }
+        @media (max-width:767px) {
+          header .app-download-header { display:inline-flex !important; }
+          header .app-download-header span { display:none; }
+          header .app-download-header { width:36px; height:36px; padding:0 !important; }
+          header > div:first-child { min-width:0 !important; padding:10px 12px !important; }
+          header > div:first-child .logo-font { font-size:15px !important; }
+          header > div:first-child .cd { width:32px !important; height:32px !important; }
+          header #authHeaderContainer button { padding:6px 7px !important; font-size:11px !important; }
+          body > nav.lg\\:hidden { flex-wrap:wrap; gap:8px; }
+        }
+        @media (min-width:1500px) { header .app-download-header { flex:0 0 auto !important; margin:0 8px !important; } }
+        
+/* ===== Header: menu pegado al logo, auth a la derecha (como DaleMasBajo) ===== */
         header > div:nth-child(2) { justify-content:flex-start !important; gap:0 !important; padding-left:0 !important; padding-right:32px !important; }
         header > div:nth-child(2) > nav { margin-left:44px; gap:30px !important; flex-wrap:nowrap; white-space:nowrap; font-size:15px; font-weight:500; }
         header > div:nth-child(2) > nav a, header > div:nth-child(2) > nav button { white-space:nowrap; }
