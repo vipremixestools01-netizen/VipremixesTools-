@@ -2132,7 +2132,16 @@ function filterByDj(name) {
             document.getElementById('mainViewContainer').classList.remove('hidden');
             applyModeUI();
             window.scrollTo(0, 0);
-            requestAnimationFrame(() => resetFilters());
+            requestAnimationFrame(() => {
+                try { resetFilters(); }
+                catch (err) {
+                    console.error('Error al entrar al catálogo:', err);
+                    // Mantener la vista principal visible aunque falle el reinicio de filtros.
+                    const main = document.getElementById('mainViewContainer');
+                    if (main) main.classList.remove('hidden');
+                    safeRun('Catálogo al entrar', renderTracksTable);
+                }
+            });
         }
         function showLanding() {
             closeVideoModal();
@@ -2297,9 +2306,12 @@ function filterByDj(name) {
             currentMonthFilter = "ALL";
             currentRatingFilter = "ALL"; currentTypeFilter = 'ALL';
             searchQuery = "";
-            document.getElementById('searchInput').value = "";
-            updateSummaryCounts();
-            document.getElementById('genreSelectFilter').value = "ALL";
+            const searchInput = document.getElementById('searchInput');
+            if (searchInput) searchInput.value = "";
+            const genreSelect = document.getElementById('genreSelectFilter');
+            if (genreSelect) genreSelect.value = "ALL";
+            try { updateSummaryCounts(); } catch (err) { console.warn('Resumen al entrar al catálogo:', err); }
+            // No dejar que un control ausente/interrumpido impida abrir Audio o Video.
             filterByPortal("ALL");
         }
 
