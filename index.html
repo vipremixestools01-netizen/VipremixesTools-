@@ -1607,10 +1607,11 @@
                         const count = countPrefix(ym);
                         return '<button type="button" class="month-child-option '+(currentMonthFilter===ym?'active':'')+'" onclick="filterByMonth(\''+ym+'\');closeNavFilters()"><span>'+name+'</span><small>'+count+'</small></button>';
                     }).join('');
-                    return '<section class="month-year-group"><div class="month-year-row"><button type="button" class="month-year-select '+(currentMonthFilter===year?'active':'')+'" onclick="filterByMonth(\''+year+'\')"><span>'+year+'</span><small>'+yearCount+' canciones</small></button><button type="button" class="month-year-toggle" aria-label="Mostrar meses de '+year+'" onclick="toggleMonthYear(\''+year+'\')"><i class="fa-solid fa-chevron-'+(open?'up':'down')+'"></i></button></div><div class="month-year-children '+(open?'':'hidden')+'">'+monthsHtml+'</div></section>';
+                    return '<section class="month-year-group"><div class="month-year-row"><button type="button" class="month-year-select '+(currentMonthFilter===year?'active':'')+'" onclick="selectMonthYear(\''+year+'\',event)"><span>'+year+'</span><small>'+yearCount+' canciones</small></button><button type="button" class="month-year-toggle" aria-label="Mostrar meses de '+year+'" onclick="toggleMonthYear(\''+year+'\',event)"><i class="fa-solid fa-chevron-'+(open?'up':'down')+'"></i></button></div><div class="month-year-children '+(open?'':'hidden')+'">'+monthsHtml+'</div></section>';
                 }).join('');
         }
-        function toggleMonthYear(year) { expandedMonthYear = expandedMonthYear === year ? '' : year; renderMonthFilter(); }
+        function selectMonthYear(year, event) { if (event) event.stopPropagation(); currentMonthFilter = year; expandedMonthYear = year; renderTracksTable(); renderMonthFilter(); }
+        function toggleMonthYear(year, event) { if (event) event.stopPropagation(); expandedMonthYear = expandedMonthYear === year ? '' : year; renderMonthFilter(); }
         function filterByMonth(ym) { currentMonthFilter = ym; if (ym !== 'ALL') expandedMonthYear = ym.slice(0,4); renderTracksTable(); renderMonthFilter(); }
         function renderRatingFilter() {
             const select = document.getElementById('ratingSelectFilter');
