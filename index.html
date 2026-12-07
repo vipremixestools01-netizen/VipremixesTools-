@@ -1997,6 +1997,7 @@ function filterByDj(name) {
                         <td class="py-3 px-3 pr-5">
                             <div class="flex items-center justify-center gap-1">
                                 <button onclick="toggleFavorite(${realIndex})" aria-label="Favorito" class="p-1.5 rounded-full hover:bg-slate-100 transition ${track.isFavorite ? '' : 'sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100'}"><i class="${favClass} text-sm"></i></button>
+                                <button onclick="djCatalogAddTrack(${realIndex})" title="Agregar a playlist" aria-label="Agregar a playlist" class="w-9 h-9 rounded-full text-slate-600 hover:bg-rose-50 hover:text-brand-crimson transition flex items-center justify-center"><i class="fa-solid fa-folder-plus text-base"></i></button>
                                 <button onclick="handleDownloadClick(${realIndex})" title="Descargar" aria-label="Descargar" class="w-9 h-9 rounded-full text-slate-600 hover:bg-blue-50 hover:text-brand-crimson transition flex items-center justify-center">
                                     <i class="fa-solid ${hasMembership() ? 'fa-download' : 'fa-lock'} text-lg"></i>
                                 </button>
@@ -2029,6 +2030,50 @@ function filterByDj(name) {
             html += b('<i class="fa-solid fa-chevron-right"></i>', tablePage + 1, false, tablePage >= pages);
             const from = (tablePage - 1) * TABLE_PAGE_SIZE + 1, to = Math.min(total, tablePage * TABLE_PAGE_SIZE);
             box.innerHTML = `<span class="text-xs text-slate-500 mr-2">${from}–${to} de ${total}</span>${html}`;
+        }
+
+        async function djCatalogAddTrack(index) {
+            const track = allRemixes[index];
+            if (!track || !track.id) { showToast('No se pudo identificar esta canción.'); return; }
+            if (!hasMembership()) { openPaywallModal(); return; }
+            if (!currentUser) { openLoginModal(); return; }
+            try {
+                const { data: playlists, error } = await sb.from('playlists').select('id,name,genre').order('updated_at', { ascending: false });
+                if (error) throw error;
+                const choices = Array.isArray(playlists) ? playlists : [];
+                const promptText = 'Agregar "' + track.title + '" a playlist:\n' +
+                    choices.map((p,i) => (i+1)+'. '+p.name+(p.genre?' ['+p.genre+']':'')).join('\n') +
+                    (choices.length?'\n':'') + '0. Crear playlist nueva';
+                const answer = prompt(promptText, choices.length ? '1' : '0');
+                if (answer === null) return;
+                const choice = answer.trim();
+                let playlistId = null;
+                if (choice === '0' || !choices.length) {
+                    const suggested = (track.genre ? track.genre+' · ' : '') + 'Playlist';
+                    const name = prompt('Nombre de la nueva playlist:', suggested);
+                    if (!name || !name.trim()) return;
+                    const { data: created, error: createError } = await sb.from('playlists').insert({ name: name.trim(), genre: track.genre || null }).select('id').single();
+                    if (createError) throw createError;
+                    playlistId = created.id;
+                } else {
+                    const selected = Number(choice);
+                    if (!Number.isInteger(selected) || selected < 1 || selected > choices.length) { alert('Selecciona un número válido de playlist.'); return; }
+                    playlistId = choices[selected-1].id;
+                }
+                const { data: existing, error: checkError } = await sb.from('playlist_tracks').select('track_id').eq('playlist_id', playlistId).eq('track_id', track.id).maybeSingle();
+                if (checkError) throw checkError;
+                if (existing) { showToast('Esta canción ya está en esa playlist.'); return; }
+                const { data: rows, error: rowsError } = await sb.from('playlist_tracks').select('position').eq('playlist_id', playlistId);
+                if (rowsError) throw rowsError;
+                const position = (rows||[]).reduce((max,row)=>Math.max(max,Number(row.position)+1),0);
+                const { error: insertError } = await sb.from('playlist_tracks').insert({ playlist_id: playlistId, track_id: track.id, position });
+                if (insertError) throw insertError;
+                showToast('Canción agregada a la playlist.');
+                if (typeof djLoadPlaylists === 'function' && !document.getElementById('djStudioView').classList.contains('hidden')) await djLoadPlaylists();
+            } catch (e) {
+                console.error('djCatalogAddTrack', e);
+                alert('No se pudo agregar la canción: ' + (e.message || e));
+            }
         }
 
         function handleDownloadClick(index) {
