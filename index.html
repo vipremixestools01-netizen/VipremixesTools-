@@ -4413,9 +4413,21 @@ async function djLoadPlaylists(){
  const sel=document.getElementById('djPlaylistSelect');sel.innerHTML=djPlaylists.length?djPlaylists.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join(''):'<option value="">Crea una playlist primero…</option>';
  if(!djPlaylists.length){box.innerHTML='<p>Aún no tienes playlists. Crea la primera arriba.</p>';return;}
  box.innerHTML='';
- for(const p of djPlaylists){const {data:rows,error:e}=await sb.from('playlist_tracks').select('track_id,position,tracks(id,title,genre,musical_key,camelot_key)').eq('playlist_id',p.id).order('position');
-  const tracks=Array.isArray(rows)?rows:[];const names=tracks.map(r=>r.tracks).filter(Boolean).map(t=>`${escapeHtml(t.title)} <span class="text-slate-400">${escapeHtml(t.camelot_key||'Sin key')} · ${escapeHtml(t.genre||'')}</span>`).join('<br>');
-  box.insertAdjacentHTML('beforeend',`<div class="border border-brand-border rounded-lg p-3"><div class="font-bold">${escapeHtml(p.name)} <span class="font-normal text-slate-400">(${tracks.length})</span></div><div class="mt-1 leading-6">${names||'Sin canciones agregadas'}</div>${e?'<p class="text-rose-600 mt-1">No se pudieron leer las canciones.</p>':''}</div>`);
+ for(const p of djPlaylists){
+  const {data:rows,error:e}=await sb.from('playlist_tracks').select('track_id,position,tracks(id,title,genre,musical_key,camelot_key)').eq('playlist_id',p.id).order('position');
+  const tracks=(Array.isArray(rows)?rows:[]).filter(r=>r.tracks);
+  const folders=new Map();
+  for(const row of tracks){
+   const t=row.tracks,genre=(t.genre||'Sin género').trim()||'Sin género',key=genre.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();
+   if(!folders.has(key))folders.set(key,{name:genre,items:[]});
+   folders.get(key).items.push(t);
+  }
+  const folderHtml=[...folders.values()].sort((a,b)=>a.name.localeCompare(b.name,'es')).map(folder=>`
+   <details class="mt-2 rounded-lg border border-amber-200 bg-amber-50/60" open>
+    <summary class="cursor-pointer select-none px-3 py-2.5 flex items-center gap-2 font-semibold text-slate-700"><i class="fa-solid fa-folder text-amber-500"></i><span>${escapeHtml(folder.name)}</span><span class="ml-auto text-slate-400 font-normal">${folder.items.length} tema(s)</span></summary>
+    <div class="px-3 pb-3 space-y-1.5">${folder.items.map(t=>`<div class="flex items-start gap-2 py-1.5 border-t border-amber-100"><i class="fa-solid fa-music text-slate-400 mt-1"></i><div>${escapeHtml(t.title)}<div class="text-slate-400">${escapeHtml(t.camelot_key||'Sin key')}</div></div></div>`).join('')}</div>
+   </details>`).join('');
+  box.insertAdjacentHTML('beforeend',`<div class="border border-brand-border rounded-xl p-3"><div class="font-bold flex items-center gap-2"><i class="fa-solid fa-folder-open text-amber-500"></i>${escapeHtml(p.name)} <span class="font-normal text-slate-400">(${tracks.length})</span></div><div class="mt-1 text-[11px] text-slate-500">Las canciones se agrupan automáticamente por su género del catálogo.</div>${folderHtml||'<p class="mt-3 text-slate-400">Playlist vacía: agrega temas desde el catálogo.</p>'}${e?'<p class="text-rose-600 mt-1">No se pudieron leer las canciones.</p>':''}</div>`);
  }
 }
 async function djCreatePlaylist(){
