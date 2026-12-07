@@ -514,6 +514,7 @@
             html.hdr-c2 body > nav.lg\:hidden { display:flex !important; }
         }
     </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 </head>
 <body class="bg-brand-bg text-slate-800 min-h-screen flex flex-col selection:bg-brand-crimson selection:text-white">
 
@@ -4404,6 +4405,31 @@ async function djAnalyzePendingCatalog(mode){
  }
 }
 
+async function djDownloadPlaylistZip(playlistId, playlistName){
+ const status=document.getElementById('djZipStatus-'+playlistId),button=document.getElementById('djZipButton-'+playlistId);
+ const say=msg=>{if(status)status.textContent=msg;};
+ if(!currentUser){openLoginModal();return;}if(!hasMembership()){openPaywallModal();return;}
+ if(typeof JSZip==='undefined'){say('No cargó el módulo ZIP. Recarga e inténtalo de nuevo.');return;}
+ if(button)button.disabled=true;say('Preparando canciones…');
+ try{
+  const {data:rows,error}=await sb.from('playlist_tracks').select('track_id,position,tracks(id,title,genre,storage_path,ext,file_size)').eq('playlist_id',playlistId).order('position');
+  if(error)throw error;
+  const tracks=(rows||[]).map(r=>r.tracks).filter(t=>t&&t.storage_path);
+  if(!tracks.length){say('Playlist vacía o sin rutas descargables.');return;}
+  const zip=new JSZip(),used=new Set(),safe=s=>String(s||'Track').replace(/[\\/:*?"<>|\r\n]/g,'_').replace(/\s+/g,' ').trim().slice(0,150)||'Track';
+  for(let i=0;i<tracks.length;i++){
+   const t=tracks[i],ext=String(t.ext||t.storage_path.split('.').pop()||'mp3').toLowerCase().replace(/[^a-z0-9]/g,'')||'mp3';
+   let filename=safe(t.title)+'.'+ext,n=2;while(used.has(filename.toLowerCase()))filename=safe(t.title)+' ('+(n++)+').'+ext;used.add(filename.toLowerCase());
+   say('Descargando '+(i+1)+'/'+tracks.length+' · '+filename);
+   const url=isB2(t.storage_path)?(await audioApi({action:'download',path:t.storage_path,filename})).url:await signedUrl(t.storage_path,120,{download:filename});
+   const response=await fetch(url);if(!response.ok)throw new Error('Falló '+filename+' ('+response.status+')');
+   zip.file(filename,await response.blob(),{compression:'STORE'});
+  }
+  const blob=await zip.generateAsync({type:'blob',compression:'STORE'},meta=>say('Empaquetando ZIP… '+Math.round(meta.percent)+'%'));
+  const objectUrl=URL.createObjectURL(blob),a=document.createElement('a');a.href=objectUrl;a.download=safe(playlistName||'VIPREMIXESTOOLS Playlist')+'.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
+  say('ZIP generado: '+tracks.length+' canciones ('+(blob.size/1024/1024).toFixed(1)+' MB).');
+ }catch(e){console.error('djDownloadPlaylistZip',e);say('Error al crear ZIP: '+(e.message||e));}finally{if(button)button.disabled=false;}
+}
 async function djLoadPlaylists(){
  const box=document.getElementById('djPlaylistResults');box.innerHTML='<p>Cargando playlists…</p>';
  const {data,error}=await sb.from('playlists').select('id,name,description,genre,updated_at').order('updated_at',{ascending:false});
@@ -4427,7 +4453,7 @@ async function djLoadPlaylists(){
     <summary class="cursor-pointer select-none px-3 py-2.5 flex items-center gap-2 font-semibold text-slate-700"><i class="fa-solid fa-folder text-amber-500"></i><span>${escapeHtml(folder.name)}</span><span class="ml-auto text-slate-400 font-normal">${folder.items.length} tema(s)</span></summary>
     <div class="px-3 pb-3 space-y-1.5">${folder.items.map(t=>`<div class="flex items-start gap-2 py-1.5 border-t border-amber-100"><i class="fa-solid fa-music text-slate-400 mt-1"></i><div>${escapeHtml(t.title)}<div class="text-slate-400">${escapeHtml(t.camelot_key||'Sin key')}</div></div></div>`).join('')}</div>
    </details>`).join('');
-  box.insertAdjacentHTML('beforeend',`<div class="border border-brand-border rounded-xl p-3"><div class="font-bold flex items-center gap-2"><i class="fa-solid fa-folder-open text-amber-500"></i>${escapeHtml(p.name)} <span class="font-normal text-slate-400">(${tracks.length})</span></div><div class="mt-1 text-[11px] text-slate-500">Las canciones se agrupan automáticamente por su género del catálogo.</div>${folderHtml||'<p class="mt-3 text-slate-400">Playlist vacía: agrega temas desde el catálogo.</p>'}${e?'<p class="text-rose-600 mt-1">No se pudieron leer las canciones.</p>':''}</div>`);
+  box.insertAdjacentHTML('beforeend',`<div class="border border-brand-border rounded-xl p-3"><div class="font-bold flex items-center gap-2"><i class="fa-solid fa-folder-open text-amber-500"></i>${escapeHtml(p.name)} <span class="font-normal text-slate-400">(${tracks.length})</span><button id="djZipButton-${escapeHtml(p.id)}" onclick="djDownloadPlaylistZip(this.dataset.pid,this.dataset.pname)" data-pid="${escapeHtml(p.id)}" data-pname="${escapeHtml(p.name)}" class="ml-auto bg-brand-crimson text-white rounded-lg px-3 py-2 text-[11px] font-bold disabled:opacity-50"><i class="fa-solid fa-file-zipper mr-1"></i> Descargar ZIP</button></div><p id="djZipStatus-${escapeHtml(p.id)}" class="text-[11px] text-slate-500 mt-1">Exporta toda la lista en un archivo. Playlists grandes requieren memoria disponible.</p><div class="mt-1 text-[11px] text-slate-500">Las canciones se agrupan automáticamente por su género del catálogo.</div>${folderHtml||'<p class="mt-3 text-slate-400">Playlist vacía: agrega temas desde el catálogo.</p>'}${e?'<p class="text-rose-600 mt-1">No se pudieron leer las canciones.</p>':''}</div>`);
  }
 }
 async function djCreatePlaylist(){
