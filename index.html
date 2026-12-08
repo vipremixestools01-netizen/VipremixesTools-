@@ -862,7 +862,8 @@
                 </div>
 
                 <div class="flex flex-wrap gap-2" role="tablist">
-                    <button id="djTabBtn-playlists" onclick="djShowTab('playlists')" class="rounded-xl px-4 py-2.5 text-sm font-bold transition"><i class="fa-solid fa-list-music mr-1.5"></i>Mis playlists</button>
+                    <button id="djTabBtn-batch" onclick="djShowTab('batch')" class="hidden rounded-xl px-4 py-2.5 text-sm font-bold transition"><i class="fa-solid fa-layer-group mr-1.5"></i>Lotes (admin)</button>
+<button id="djTabBtn-playlists" onclick="djShowTab('playlists')" class="rounded-xl px-4 py-2.5 text-sm font-bold transition"><i class="fa-solid fa-list-music mr-1.5"></i>Mis playlists</button>
                     <button id="djTabBtn-history" onclick="djShowTab('history')" class="rounded-xl px-4 py-2.5 text-sm font-bold transition"><i class="fa-solid fa-clock-rotate-left mr-1.5"></i>Historial y descargas</button>
                     <button id="djTabBtn-keys" onclick="djShowTab('keys')" class="hidden rounded-xl px-4 py-2.5 text-sm font-bold transition"><i class="fa-solid fa-key mr-1.5"></i>Tonalidades (admin)</button>
                     <button id="djTabBtn-genres" onclick="djShowTab('genres')" class="hidden rounded-xl px-4 py-2.5 text-sm font-bold transition"><i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i>Organizar géneros (admin)</button>
@@ -870,7 +871,37 @@
                 </div>
 
                 <!-- TAB 2: MIS PLAYLISTS -->
-                <div id="djTab-playlists" class="hidden grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
+                <div id="djTab-batch" class="space-y-4">
+                    
+                    
+                    <div class="bg-white border border-brand-border rounded-2xl p-5 shadow-sm">
+                        <h3 class="font-extrabold text-lg">1 · Filtra</h3>
+                        <p class="text-xs text-slate-500 mb-4">Elige un género y la tonalidad (Camelot) que quieras, o busca por artista. Opcional: rango de BPM y versión Dirty/Clean.</p>
+                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                            <div class="col-span-2 lg:col-span-1"><label class="block text-xs font-semibold mb-1" for="djBatchGenre">Género</label><select id="djBatchGenre" onchange="djBatchSearch()" class="w-full border border-brand-border rounded-lg p-2.5 text-sm"></select></div>
+                            <div class="col-span-2 lg:col-span-1"><label class="block text-xs font-semibold mb-1" for="djBatchKey">Tonalidad</label><select id="djBatchKey" onchange="djBatchSearch()" class="w-full border border-brand-border rounded-lg p-2.5 text-sm"></select></div>
+                            <div><label class="block text-xs font-semibold mb-1" for="djBatchBpmMin">BPM mínimo</label><input id="djBatchBpmMin" type="number" min="0" placeholder="ej. 85" oninput="djBatchSearch()" class="w-full border border-brand-border rounded-lg p-2.5 text-sm"></div>
+                            <div><label class="block text-xs font-semibold mb-1" for="djBatchBpmMax">BPM máximo</label><input id="djBatchBpmMax" type="number" min="0" placeholder="ej. 100" oninput="djBatchSearch()" class="w-full border border-brand-border rounded-lg p-2.5 text-sm"></div>
+                            <div class="col-span-2 lg:col-span-3"><label class="block text-xs font-semibold mb-1" for="djBatchText">Buscar por artista, canción o remixer</label><div class="relative"><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i><input id="djBatchText" type="search" autocomplete="off" placeholder="ej. Wisin, Myke Towers, DJ Viper…" oninput="djBatchSearchDebounced()" class="w-full border border-brand-border rounded-lg p-2.5 pl-9 text-sm"></div></div>
+                            <div class="col-span-2 lg:col-span-1"><label class="block text-xs font-semibold mb-1" for="djBatchVersion">Versión</label><select id="djBatchVersion" onchange="djBatchSearch()" class="w-full border border-brand-border rounded-lg p-2.5 text-sm"><option value="">Todas (Dirty y Clean)</option><option value="Dirty">Solo Dirty</option><option value="Clean">Solo Clean</option><option value="none">Sin definir</option></select></div>
+                        </div>
+                    </div>
+                    <div class="bg-white border border-brand-border rounded-2xl p-5 shadow-sm">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <div><h3 class="font-extrabold text-lg">2 · Revisa y marca</h3><p id="djBatchInfo" class="text-xs text-slate-500">Elige un género para empezar.</p></div>
+                            <div class="flex gap-2"><button onclick="djBatchToggleAll(true)" class="bg-slate-100 hover:bg-slate-200 rounded-lg px-3 py-2 text-xs font-bold">Marcar todo</button><button onclick="djBatchToggleAll(false)" class="bg-slate-100 hover:bg-slate-200 rounded-lg px-3 py-2 text-xs font-bold">Ninguno</button></div>
+                        </div>
+                        <div id="djBatchResults" class="grid grid-cols-1 xl:grid-cols-2 gap-3 items-start"></div>
+                    </div>
+                    <div class="bg-white border border-brand-border rounded-2xl p-4 shadow-lg" style="position:sticky;bottom:calc(var(--player-h,0px) + 10px);z-index:30">
+                        <div class="flex flex-col xl:flex-row xl:items-center gap-3">
+                            <div class="flex gap-2"><button id="djBatchDlBtn" onclick="djBatchDownload()" class="bg-brand-crimson text-white rounded-lg px-4 py-2.5 text-xs font-bold whitespace-nowrap"><i class="fa-solid fa-download mr-1"></i> Descargar lote (0)</button><button onclick="djDlCancel=true" class="bg-slate-200 text-slate-700 rounded-lg px-3 py-2.5 text-xs font-bold">Cancelar</button></div>
+                            <div class="flex flex-1 flex-col sm:flex-row gap-2"><select id="djBatchTarget" onchange="djBatchTargetChange()" class="border border-brand-border rounded-lg p-2.5 text-sm sm:w-56"><option value="new">+ Nueva playlist…</option></select><input id="djBatchPlName" maxlength="100" placeholder="Nombre de la nueva playlist" class="min-w-0 flex-1 border border-brand-border rounded-lg px-3 py-2 text-sm"><button onclick="djBatchSave()" class="bg-slate-800 text-white rounded-lg px-4 py-2.5 text-xs font-bold whitespace-nowrap">Guardar en playlist</button></div>
+                        </div>
+                        <p id="djBatchStatus" class="text-xs text-slate-500 mt-2" role="status">Las descargas salen una por una; si el navegador pregunta, permite descargas múltiples. Requiere membresía activa.</p>
+                    </div>
+                </div>
+<div id="djTab-playlists" class="hidden grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
                     <div class="bg-white border border-brand-border rounded-2xl p-5 shadow-sm">
                         <h3 class="font-extrabold text-lg mb-1">Mis playlists</h3>
                         <p class="text-xs text-slate-500 mb-4">Crea y administra tus playlists desde aquí.</p>
@@ -4512,13 +4543,14 @@ async function djAnalyzePopularity(opts){
 }
 
 function djShowTab(name){
- if(['keys','genres','delete'].includes(name)&&!isAdmin)name='playlists';djTab=name;if(name==='delete'&&typeof djDelInit==='function')setTimeout(djDelInit,0);djAnalyzeRefreshUI();
- ['playlists','history','keys','genres','delete'].forEach(n=>{
+ if(['batch','keys','genres','delete'].includes(name)&&!isAdmin)name='playlists';djTab=name;if(name==='delete'&&typeof djDelInit==='function')setTimeout(djDelInit,0);djAnalyzeRefreshUI();
+ ['batch','playlists','history','keys','genres','delete'].forEach(n=>{
   const p=document.getElementById('djTab-'+n),b=document.getElementById('djTabBtn-'+n);if(!p||!b)return;
   p.classList.toggle('hidden',n!==name);
   b.className=(b.classList.contains('hidden')?'hidden ':'')+'rounded-xl px-4 py-2.5 text-sm font-bold transition '+(n===name?'bg-brand-crimson text-white shadow':'bg-white border border-brand-border text-slate-600 hover:bg-slate-50');
  });
  if(name==='history')djLoadPlaylists();
+ if(name==='batch'&&typeof djBatchInit==='function')djBatchInit();
 }
 // ===== CLASIFICACION EN LOTE DE GENEROS PARA ARCHIVOS YA PUBLICADOS =====
 let djGenreMatches=[];
