@@ -855,7 +855,7 @@
                         <div>
                             <span class="text-xs font-bold uppercase tracking-widest text-brand-crimson">VIPREMIXESTOOLS</span>
                             <h2 class="text-3xl font-black mt-1">DJ Studio</h2>
-                            <p class="text-sm text-slate-500 mt-1">Crea playlists y encuentra remixes compatibles por tonalidad.</p>
+                            <p class="text-sm text-slate-500 mt-1">Arma playlists por género, tonalidad y BPM, y descarga tus lotes.</p>
                         </div>
                         <span class="text-xs bg-blue-50 text-blue-700 border border-blue-100 rounded-full px-3 py-2 font-bold"><i class="fa-solid fa-music mr-1"></i> Catálogo conectado</span>
                     </div>
@@ -872,25 +872,62 @@
 
                 <!-- TAB 2: MIS PLAYLISTS -->
                 <div id="djTab-batch" class="space-y-4">
-
-<section class="space-y-4">
-                  <h3 class="text-xl font-extrabold text-white">Herramientas restauradas del catálogo</h3>
-                  <div id="djVersionAnalyzeCard" class="bg-white border border-brand-border rounded-2xl p-5 shadow-sm">
-                    <div class="flex flex-wrap items-start justify-between gap-3"><div><h4 class="font-extrabold text-lg">Analizar versiones / Intro / Outro</h4><p class="text-xs text-slate-500 mt-1">Reconoce Intro Verse &amp; Outro, Intro Outro, Intro Break, Intro Outro Break, Acapella, Starter Acapella e Intro Chorus &amp; Outro sin alterar nombres ni archivos.</p></div>
-                    <button id="djVersionAnalyzeBtn" type="button" onclick="djAnalyzeCatalogVersions()" class="bg-brand-crimson text-white rounded-lg px-4 py-2.5 text-xs font-bold"><i class="fa-solid fa-magnifying-glass mr-1"></i>Analizar versiones</button></div>
-                    <p id="djVersionAnalyzeSummary" class="text-xs font-semibold text-slate-700 mt-3">Listo para analizar las canciones publicadas.</p><p id="djVersionAnalyzeNotice" class="text-xs text-slate-500 mt-1">El análisis se ejecuta únicamente con permisos de administrador.</p>
-                  </div>
-                  <div id="djAnalyzeCard" class="bg-white border border-brand-border rounded-2xl p-5 shadow-sm">
-                    <h4 class="font-extrabold text-lg mb-2">Analizar tonalidad del catálogo</h4><p class="text-xs text-slate-500 mb-3">Lectura rápida de nombres/etiquetas o análisis completo de pendientes.</p>
-                    <div class="flex flex-wrap gap-2"><button id="djAnalyzeFastBtn" onclick="djAnalyzePendingCatalog('fast')" class="bg-slate-800 text-white rounded-lg px-4 py-2.5 text-xs font-bold">Leer nombres y etiquetas (rápido)</button><button id="djAnalyzeAllBtn" onclick="djAnalyzePendingCatalog()" class="bg-brand-crimson text-white rounded-lg px-4 py-2.5 text-xs font-bold">Analizar todo el catálogo</button><button id="djAnalyzeAllStopBtn" onclick="djRequestStop()" class="hidden bg-rose-100 text-rose-700 rounded-lg px-4 py-2.5 text-xs font-bold">Detener</button></div>
-                    <div class="mt-3 flex justify-between text-xs"><span id="djAnalyzeSummary"></span><span id="djAnalyzePct"></span></div><div class="h-2.5 rounded-full bg-slate-100 overflow-hidden mt-1"><div id="djAnalyzeBar" class="h-full bg-emerald-500" style="width:0%"></div></div><p id="djAnalyzeNotice" class="text-xs text-slate-500 mt-2"></p><div id="djPendingList" class="mt-3 max-h-64 overflow-y-auto space-y-1 text-xs"></div>
-                  </div>
-                  <div class="bg-white border border-brand-border rounded-2xl p-5 shadow-sm">
-                    <h4 class="font-extrabold text-lg mb-2">Analizar Dirty / Clean</h4><p class="text-xs text-slate-500 mb-3">Busca clasificación Clean/Dirty en nombre y etiquetas del MP3.</p><div class="flex gap-2"><button id="djRatingBtn" onclick="djAnalyzeRatings()" class="bg-slate-800 text-white rounded-lg px-4 py-2.5 text-xs font-bold">Analizar Dirty/Clean</button><button id="djRatingStopBtn" onclick="djRequestStop()" class="hidden bg-rose-100 text-rose-700 rounded-lg px-4 py-2.5 text-xs font-bold">Detener</button></div><p id="djRatingNotice" class="text-xs text-slate-500 mt-3"></p><p id="djRatingSummary" class="text-xs font-semibold mt-2"></p>
-                  </div>
-                </section>
-                    
-                    
+                    <div id="djPopCard" class="hidden bg-white border border-brand-border rounded-2xl p-5 shadow-sm">
+                        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                            <div><h3 class="font-extrabold text-lg"><i class="fa-solid fa-fire text-brand-crimson mr-1.5"></i>Top · Canciones nuevas</h3><p class="text-xs text-slate-500">Busca cada canción por artista y nombre en Deezer para saber su fecha de lanzamiento. Las de 2025 en adelante entran al Top. Se hace solo al subir un lote.</p></div>
+                            <div class="flex flex-wrap gap-2 items-center">
+                                <select id="djPopGenre" onchange="djPopRefreshSummary()" class="border border-brand-border rounded-lg px-3 py-2.5 text-xs font-bold bg-white text-slate-700"><option value="">Todos los géneros</option></select>
+                                <button id="djPopBtn" type="button" onclick="djAnalyzePopularity({})" class="bg-brand-crimson text-white rounded-lg px-4 py-2.5 text-xs font-bold"><i class="fa-solid fa-magnifying-glass mr-1"></i>Analizar pendientes</button>
+                                <button id="djPopAllBtn" type="button" onclick="djAnalyzePopularity({all:true})" class="bg-slate-800 hover:bg-slate-700 text-white rounded-lg px-4 py-2.5 text-xs font-bold"><i class="fa-solid fa-rotate mr-1"></i>Actualizar popularidad</button>
+                                <button id="djPopStopBtn" type="button" onclick="djPopStop=true;this.textContent='Deteniendo…'" class="hidden bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-lg px-4 py-2.5 text-xs font-bold">Detener</button>
+                            </div>
+                        </div>
+                        <p id="djPopSummary" class="text-xs font-semibold text-slate-700 mt-3" role="status"></p>
+                        <p id="djPopNotice" class="text-xs text-slate-500 mt-1">Las canciones que Deezer no encuentra por artista y nombre no entran al Top. «Actualizar popularidad» vuelve a consultar todo el catálogo.</p>
+                    </div>
+                    <div id="djVersionAnalyzeCard" class="hidden bg-white border border-brand-border rounded-2xl p-5 shadow-sm">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <h3 class="font-extrabold text-lg"><i class="fa-solid fa-tags mr-2 text-brand-crimson"></i>Analizar versiones del catálogo</h3>
+                                <p class="text-xs text-slate-500 mt-1">Lee los nombres de los archivos y reconoce Intro Verse &amp; Outro, Intro Outro, Intro Break, Intro Outro Break, Acapella, Starter Acapella e Intro Chorus &amp; Outro. No cambia títulos, DJs, archivos ni tonalidades.</p>
+                            </div>
+                            <button id="djVersionAnalyzeBtn" type="button" onclick="djAnalyzeCatalogVersions()" class="bg-brand-crimson text-white rounded-lg px-4 py-2.5 text-xs font-bold"><i class="fa-solid fa-magnifying-glass mr-1"></i>Analizar versiones</button>
+                        </div>
+                        <p id="djVersionAnalyzeSummary" class="text-xs font-semibold text-slate-700 mt-3" role="status">Listo para analizar las canciones publicadas.</p>
+                        <p id="djVersionAnalyzeNotice" class="text-xs text-slate-500 mt-1">Las canciones nuevas también se clasifican automáticamente al subirlas.</p>
+                    </div>
+                    <div id="djAnalyzeCard" class="hidden bg-white border border-brand-border rounded-2xl p-5 shadow-sm">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <h3 class="font-extrabold text-lg"><i class="fa-solid fa-key mr-2 text-brand-crimson"></i>Analizar tonalidad de todo el catálogo</h3>
+                                <p class="text-xs text-slate-500 mt-1">Primero lee la key escrita en el nombre y en la etiqueta (rápido); después analiza el audio de las que falten. Deja esta pestaña abierta mientras trabaja.</p>
+                            </div>
+                            <div class="flex flex-wrap gap-2 shrink-0">
+                                <button id="djAnalyzeFastBtn" onclick="djAnalyzePendingCatalog('fast')" class="bg-slate-800 hover:bg-slate-700 text-white rounded-lg px-4 py-2.5 text-xs font-bold" title="Lee la key escrita en el nombre y en la etiqueta del MP3. No analiza el audio."><i class="fa-solid fa-bolt mr-1"></i>Leer nombres y etiquetas (rápido)</button><button id="djAnalyzeAllBtn" onclick="djAnalyzePendingCatalog()" class="bg-brand-crimson text-white rounded-lg px-4 py-2.5 text-xs font-bold">Analizar todo el catálogo</button>
+                                <button id="djAnalyzeAllStopBtn" onclick="djRequestStop()" class="hidden bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-lg px-4 py-2.5 text-xs font-bold">Detener</button>
+                            </div>
+                        </div>
+                        <div class="mt-4">
+                            <div class="flex justify-between text-xs font-semibold mb-1.5"><span id="djAnalyzeSummary" class="text-slate-700"></span><span id="djAnalyzePct" class="text-slate-500"></span></div>
+                            <div class="h-2.5 rounded-full bg-slate-100 overflow-hidden"><div id="djAnalyzeBar" class="h-full rounded-full bg-emerald-500 transition-all" style="width:0%"></div></div>
+                            <p id="djAnalyzeNotice" class="text-xs text-slate-500 mt-2"></p>
+                            <div id="djPendingList" class="mt-3 max-h-64 overflow-y-auto space-y-1 text-xs"></div>
+                        </div>
+                        <div class="mt-5 pt-4 border-t border-brand-border">
+                            <div class="flex flex-wrap items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <h3 class="font-extrabold text-base"><i class="fa-solid fa-wand-magic-sparkles mr-2 text-brand-crimson"></i>Analizar Dirty / Clean de todo el catálogo</h3>
+                                    <p class="text-xs text-slate-500 mt-1">Busca la palabra Dirty, Clean o Explicit en el nombre del archivo y después en la etiqueta del MP3 (rápido, no analiza el audio). Lo que no diga nada queda como “Sin definir”.</p>
+                                </div>
+                                <div class="flex flex-wrap gap-2 shrink-0">
+                                    <button id="djRatingBtn" onclick="djAnalyzeRatings()" class="bg-slate-800 hover:bg-slate-700 text-white rounded-lg px-4 py-2.5 text-xs font-bold"><i class="fa-solid fa-bolt mr-1"></i>Analizar Dirty/Clean</button>
+                                    <button id="djRatingStopBtn" onclick="djRequestStop()" class="hidden bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-lg px-4 py-2.5 text-xs font-bold">Detener</button>
+                                </div>
+                            </div>
+                            <p id="djRatingSummary" class="text-xs font-semibold text-slate-700 mt-3"></p>
+                            <p id="djRatingNotice" class="text-xs text-slate-500 mt-1"></p>
+                        </div>
+                    </div>
                     <div class="bg-white border border-brand-border rounded-2xl p-5 shadow-sm">
                         <h3 class="font-extrabold text-lg">1 · Filtra</h3>
                         <p class="text-xs text-slate-500 mb-4">Elige un género y la tonalidad (Camelot) que quieras, o busca por artista. Opcional: rango de BPM y versión Dirty/Clean.</p>
@@ -910,7 +947,7 @@
                         </div>
                         <div id="djBatchResults" class="grid grid-cols-1 xl:grid-cols-2 gap-3 items-start"></div>
                     </div>
-                    <div class="bg-white border border-brand-border rounded-2xl p-4 shadow-lg" style="position:sticky;bottom:calc(var(--player-h,0px) + 10px);z-index:30">
+                    <div id="djBatchBar" class="bg-white border border-brand-border rounded-2xl p-4 shadow-lg">
                         <div class="flex flex-col xl:flex-row xl:items-center gap-3">
                             <div class="flex gap-2"><button id="djBatchDlBtn" onclick="djBatchDownload()" class="bg-brand-crimson text-white rounded-lg px-4 py-2.5 text-xs font-bold whitespace-nowrap"><i class="fa-solid fa-download mr-1"></i> Descargar lote (0)</button><button onclick="djDlCancel=true" class="bg-slate-200 text-slate-700 rounded-lg px-3 py-2.5 text-xs font-bold">Cancelar</button></div>
                             <div class="flex flex-1 flex-col sm:flex-row gap-2"><select id="djBatchTarget" onchange="djBatchTargetChange()" class="border border-brand-border rounded-lg p-2.5 text-sm sm:w-56"><option value="new">+ Nueva playlist…</option></select><input id="djBatchPlName" maxlength="100" placeholder="Nombre de la nueva playlist" class="min-w-0 flex-1 border border-brand-border rounded-lg px-3 py-2 text-sm"><button onclick="djBatchSave()" class="bg-slate-800 text-white rounded-lg px-4 py-2.5 text-xs font-bold whitespace-nowrap">Guardar en playlist</button></div>
@@ -1009,21 +1046,6 @@
                 <div id="adminSummaryBox" class="bg-brand-panelBg rounded-2xl border border-brand-border p-6">
                     <p class="text-sm text-slate-300 mb-4">Panel de control administrativo.</p>
                 </div>
-                
-                <section class="bg-white border border-brand-border rounded-2xl p-5 shadow-sm space-y-4">
-                  <div><h3 class="font-extrabold text-lg">Buscar y organizar remixes</h3><p class="text-xs text-slate-500">Busca por artista, título, género, tonalidad, Clean/Dirty o BPM; selecciona resultados para playlist o descarga autorizada.</p></div>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    <input id="djBatchText" oninput="djBatchSearchDebounced()" placeholder="Buscar artista, canción o remixer" class="border border-brand-border rounded-lg p-2.5 text-sm">
-                    <select id="djBatchGenre" onchange="djBatchSearch()" class="border border-brand-border rounded-lg p-2.5 text-sm"><option value="">Todos los géneros</option></select>
-                    <select id="djBatchKey" onchange="djBatchSearch()" class="border border-brand-border rounded-lg p-2.5 text-sm"><option value="">Todas las tonalidades</option></select>
-                    <select id="djBatchVersion" onchange="djBatchSearch()" class="border border-brand-border rounded-lg p-2.5 text-sm"><option value="">Clean/Dirty: todos</option><option value="Clean">Clean</option><option value="Dirty">Dirty</option><option value="none">Sin definir</option></select>
-                    <input id="djBatchBpmMin" type="number" min="0" oninput="djBatchSearchDebounced()" placeholder="BPM mínimo" class="border border-brand-border rounded-lg p-2.5 text-sm">
-                    <input id="djBatchBpmMax" type="number" min="0" oninput="djBatchSearchDebounced()" placeholder="BPM máximo" class="border border-brand-border rounded-lg p-2.5 text-sm">
-                  </div>
-                  <div class="flex flex-wrap items-center gap-2"><button onclick="djBatchToggleAll(true)" class="bg-slate-100 rounded-lg px-3 py-2 text-xs font-bold">Marcar todos</button><button onclick="djBatchToggleAll(false)" class="bg-slate-100 rounded-lg px-3 py-2 text-xs font-bold">Desmarcar</button><span id="djBatchInfo" class="text-xs text-slate-500">Escribe o elige un filtro para comenzar.</span></div>
-                  <div id="djBatchResults" class="max-h-[28rem] overflow-y-auto space-y-2"></div>
-                  <div class="flex flex-wrap gap-2 items-center border-t border-brand-border pt-4"><select id="djBatchTarget" onchange="djBatchTargetChange()" class="border border-brand-border rounded-lg p-2 text-xs"><option value="new">Crear playlist nueva</option></select><input id="djBatchPlName" placeholder="Nombre de playlist" class="border border-brand-border rounded-lg p-2 text-xs"><button onclick="djBatchSave()" class="bg-slate-800 text-white rounded-lg px-4 py-2 text-xs font-bold">Guardar selección</button><button id="djBatchDlBtn" onclick="djBatchDownload()" class="bg-brand-crimson text-white rounded-lg px-4 py-2 text-xs font-bold">Descargar lote (0)</button><button onclick="djDlCancel=true" class="bg-slate-100 rounded-lg px-3 py-2 text-xs font-bold">Cancelar descarga</button></div><p id="djBatchStatus" class="text-xs text-slate-500"></p>
-                </section>
             </div>
         </main>
     </div>
@@ -4013,13 +4035,14 @@ function showDJStudioView(){
  document.getElementById('adminDashboardView').classList.add('hidden');
             document.getElementById('djStudioView').classList.add('hidden'); try { document.getElementById('updatesView').classList.add('hidden'); } catch (_) {}
  document.getElementById('djStudioView').classList.remove('hidden');
- djPopulateSelectors(); djLoadPlaylists(); djShowTab(djTab==='batch'?'playlists':djTab);
+ djPopulateSelectors(); djBatchInit(); djLoadPlaylists(); djShowTab(djTab==='batch'&&!isAdmin?'playlists':djTab); djBatchTargetChange();
 }
 function djPopulateSelectors(){
  const opts='<option value="">Selecciona un remix pendiente…</option>'+allRemixes.filter(t=>!isVideoTrack(t)&&!t.musicalKey).map(t=>`<option value="${escapeHtml(t.id)}">${escapeHtml(t.title)}${t.bpm?' · '+escapeHtml(t.bpm)+' BPM':''}</option>`).join('');
  ['djKeyTrack'].forEach(id=>{const el=document.getElementById(id);if(el){const old=el.value;el.innerHTML=opts;if(old)el.value=old;}});
  const key=document.getElementById('djKeyValue'); if(key)key.innerHTML='<option value="">Selecciona tonalidad…</option>'+DJ_KEYS.map(k=>`<option value="${k}">${k}</option>`).join('');
  const compatible=document.getElementById('djCompatibleKey'); if(compatible&&!compatible.options.length)compatible.innerHTML='<option value="">Elige una tonalidad de referencia…</option>'+DJ_KEYS.map(k=>`<option value="${k}">${k} · ${DJ_CAMELOT[k]}</option>`).join('');
+ const bt=document.getElementById('djTabBtn-batch');if(bt)bt.classList.toggle('hidden',!isAdmin);
  const kt=document.getElementById('djTabBtn-keys');if(kt)kt.classList.toggle('hidden',!isAdmin);
  const gt=document.getElementById('djTabBtn-genres');if(gt)gt.classList.toggle('hidden',!isAdmin);const dt=document.getElementById('djTabBtn-delete');if(dt)dt.classList.toggle('hidden',!isAdmin);djAnalyzeRefreshUI();const pc=document.getElementById('djPendingCount');if(pc){const n=allRemixes.filter(t=>!t.musicalKey).length;pc.textContent=n?`${n} canciones sin tonalidad`:'Todo el catálogo tiene tonalidad';}
  const analyze=document.getElementById('djAnalyzeCatalogBtn'); if(analyze){analyze.disabled=!isAdmin;analyze.classList.toggle('opacity-40',!isAdmin);analyze.title=isAdmin?'Analiza canciones antiguas sin tonalidad':'Solo el administrador puede ejecutar el análisis del catálogo';}
