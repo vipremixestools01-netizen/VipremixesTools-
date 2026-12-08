@@ -4319,8 +4319,17 @@ async function djDownloadPlaylistZip(playlistId, playlistName){
  const say=msg=>{if(status)status.textContent=msg;};
  if(!currentUser){openLoginModal();return;}if(!hasMembership()){openPaywallModal();return;}
  if(typeof JSZip==='undefined'){say('No cargó el módulo ZIP. Recarga e inténtalo de nuevo.');return;}
- if(button)button.disabled=true;say('Preparando canciones…');
+ if(button)button.disabled=true;say('Moviendo al historial y preparando ZIP…');
  try{
+  // Se archiva inmediatamente al iniciar la descarga; el botón de Historial permite reintentar si falla.
+  const {data:pl,error:plErr}=await sb.from('playlists').select('description').eq('id',playlistId).single();
+  if(plErr)throw plErr;
+  if(!String(pl?.description||'').startsWith(ARCHIVE_MARK)){
+   const desc=String(pl?.description||'').replace(/^\\[VIPDJ_ARCHIVED_ZIP\\]\\s*/,'');
+   const {error:archErr}=await sb.from('playlists').update({description:ARCHIVE_MARK+' '+desc,updated_at:new Date().toISOString()}).eq('id',playlistId);
+   if(archErr)throw archErr;
+  }
+  await djLoadPlaylists();
   const {data:rows,error}=await sb.from('playlist_tracks').select('track_id,position,tracks(id,title,genre,storage_path,ext,file_size)').eq('playlist_id',playlistId).order('position');
   if(error)throw error;
   const tracks=(rows||[]).map(r=>r.tracks).filter(t=>t&&t.storage_path);
@@ -4337,17 +4346,8 @@ async function djDownloadPlaylistZip(playlistId, playlistName){
   }
   const blob=await zip.generateAsync({type:'blob',compression:'STORE'},meta=>say('Empaquetando ZIP… '+Math.round(meta.percent)+'%'));
   const objectUrl=URL.createObjectURL(blob),a=document.createElement('a');a.href=objectUrl;a.download=safe(playlistName||'VIPREMIXESTOOLS Playlist')+'.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
-  say('ZIP generado: '+tracks.length+' canciones ('+(blob.size/1024/1024).toFixed(1)+' MB).');
-  // Tras completar la descarga, archiva la playlist conservando sus pistas en la nube para futuras recuperaciones.
-  if(!String((await sb.from('playlists').select('description').eq('id',playlistId).single()).data?.description||'').startsWith(ARCHIVE_MARK)){
-   const {data:pl,error:plErr}=await sb.from('playlists').select('description').eq('id',playlistId).single();
-   if(plErr)throw plErr;
-   const desc=String(pl?.description||'').replace(/^\[VIPDJ_ARCHIVED_ZIP\]\s*/,'');
-   const {error:archErr}=await sb.from('playlists').update({description:ARCHIVE_MARK+' '+desc,updated_at:new Date().toISOString()}).eq('id',playlistId);
-   if(archErr)throw archErr;
-   showToast('Playlist archivada en Historial. Lista la ventana para organizar la próxima.');
-   await djLoadPlaylists();
-  }
+  say('ZIP descargado: '+tracks.length+' canciones ('+(blob.size/1024/1024).toFixed(1)+' MB). Ya está en Historial.');
+
  }catch(e){console.error('djDownloadPlaylistZip',e);say('Error al crear ZIP: '+(e.message||e));}finally{if(button)button.disabled=false;}
 }
 const ARCHIVE_MARK='[VIPDJ_ARCHIVED_ZIP]';
