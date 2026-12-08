@@ -3504,7 +3504,9 @@ function renderBulkReview() {
     const porGenero = {}; bulkItems.forEach(x => { const g = x.genre || (bulkFallbackGenre() ? 'Sin detectar → ' + bulkFallbackGenre() : 'Sin género → se rechazan'); porGenero[g] = (porGenero[g] || 0) + 1; });
     const resumenGeneros = Object.entries(porGenero).sort((a, b) => b[1] - a[1]).map(([g, n]) => `<span class="inline-block bg-brand-panelBg border border-brand-border rounded-full px-2 py-0.5 mr-1 mb-1 text-white">${escapeHtml(g)}: <b>${n}</b></span>`).join('');
     const shown = bulkItems.slice(0, BULK_RENDER_MAX);
-    box.innerHTML = `<div class="text-xs text-slate-400">${resumenGeneros}</div><p class="text-xs text-slate-400">${bulkItems.length} archivo(s). ${sinDetectar ? sinDetectar + (bulkFallbackGenre() ? ' sin género detectado; se enviarán a ' + bulkFallbackGenre() + '.' : ' sin género detectado; NO se subirán (elige un género en la lista si quieres subirlas).') : 'Géneros revisados.'} ${big ? 'Tonalidad: solo si viene en el nombre o la etiqueta; el resto se analiza después desde el panel DJ.' : `Tonalidades detectadas: ${keysFound}/${bulkItems.length}${keysPending ? ` · ${keysPending} en análisis` : ''}.`} DJs detectados: ${djsFound}/${bulkItems.length}.${nDup ? ` <b class="text-red-500">${nDup} ya existen en la web y se rechazarán al subir.</b>` : ''} Dirty: ${nDirty} · Clean: ${nClean} · Sin definir: ${nUndef}.</p>` +
+    const folderGroups = bulkFolderGenreGroups();
+    const folderGenrePanel = folderGroups.length > 1 ? `<div class="rounded-xl border border-brand-border bg-brand-panelBg p-3 space-y-2"><p class="text-xs font-semibold text-white">Géneros por subcarpeta · puedes ajustar varias carpetas en esta subida</p>${folderGroups.map((g, gi) => `<div class="flex items-center gap-2"><span class="text-xs text-slate-300 flex-1 truncate" title="${escapeHtml(g.path)}">${escapeHtml(g.label)}</span><select aria-label="Género para ${escapeHtml(g.label)}" onchange="setBulkFolderGenre(${gi}, this.value)" class="bg-brand-cardBg border border-brand-border rounded-lg px-2 py-1 text-xs text-white">${Array.from(bulkGenreTarget.options).map(o => `<option value="${escapeHtml(o.value)}"${o.value === g.genre ? ' selected' : ''}>${escapeHtml(o.value)}</option>`).join('')}</select></div>`).join('')}</div>` : '';
+    box.innerHTML = `<div class="text-xs text-slate-400">${resumenGeneros}</div>${folderGenrePanel}<p class="text-xs text-slate-400">${bulkItems.length} archivo(s). ${sinDetectar ? sinDetectar + (bulkFallbackGenre() ? ' sin género detectado; se enviarán a ' + bulkFallbackGenre() + '.' : ' sin género detectado; NO se subirán (elige un género en la lista si quieres subirlas).') : 'Géneros revisados.'} ${big ? 'Tonalidad: solo si viene en el nombre o la etiqueta; el resto se analiza después desde el panel DJ.' : `Tonalidades detectadas: ${keysFound}/${bulkItems.length}${keysPending ? ` · ${keysPending} en análisis` : ''}.`} DJs detectados: ${djsFound}/${bulkItems.length}.${nDup ? ` <b class="text-red-500">${nDup} ya existen en la web y se rechazarán al subir.</b>` : ''} Dirty: ${nDirty} · Clean: ${nClean} · Sin definir: ${nUndef}.</p>` +
         shown.map((it, i) => `<div class="flex flex-wrap items-center gap-2 text-xs bg-brand-cardBg border border-brand-border rounded-xl px-3 py-2">
             <span class="truncate flex-1 min-w-32 text-slate-200" title="${escapeHtml(it.file.name)}">${escapeHtml(it.file.name.replace(/\.[^/.]+$/, ''))}</span>
             ${isDup(it) ? '<span class="bg-red-50 text-red-600 font-bold px-2 py-0.5 rounded-full text-[10px] shrink-0">Ya existe</span>' : ''}
@@ -3541,6 +3543,21 @@ function setBulkGenre(i, g) {
     bulkItems[i].genre = g; bulkItems[i].source = 'manual';
     const el = document.getElementById('bb' + i);
     el.className = SRC_BADGE.manual[0] + ' shrink-0 w-28 text-right'; el.textContent = SRC_BADGE.manual[1];
+}
+function bulkFolderGenreGroups() {
+    const groups = new Map();
+    bulkItems.forEach((it, i) => {
+        const rel = String(it.file.webkitRelativePath || it.file.name);
+        const path = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : '(Archivos sueltos)';
+        if (!groups.has(path)) groups.set(path, { path, label: path.split('/').slice(-1)[0], indices: [], genre: it.genre || bulkFallbackGenre() || Array.from(bulkGenreTarget.options)[0]?.value || '' });
+        const g = groups.get(path); g.indices.push(i); if (!g.genre && it.genre) g.genre = it.genre;
+    });
+    return Array.from(groups.values());
+}
+function setBulkFolderGenre(groupIndex, genre) {
+    const group = bulkFolderGenreGroups()[groupIndex]; if (!group || !genre) return;
+    group.indices.forEach(i => { bulkItems[i].genre = genre; bulkItems[i].source = 'manual'; });
+    renderBulkReview();
 }
 function setBulkRating(i, v) { Object.assign(bulkItems[i], { rating: v, ratingSource: 'manual', ratingConflict: '' }); renderBulkReview(); }
 let bulkReviewRun = 0;
