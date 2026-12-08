@@ -945,6 +945,23 @@
                     <div class="flex flex-wrap gap-2 mt-3"><button id="djSaveKeyBtn" onclick="djSaveKey()" class="bg-brand-crimson text-white rounded-lg px-4 py-2.5 text-xs font-bold">Guardar tonalidad</button><button id="djAnalyzeCatalogBtn" onclick="djAnalyzePendingCatalog()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg px-4 py-2.5 text-xs font-bold">Analizar catálogo pendiente</button><button id="djStopAnalyzeBtn" onclick="djRequestStop()" class="hidden bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-lg px-4 py-2.5 text-xs font-bold">Detener</button></div>
                     <p id="djKeyNotice" class="text-xs text-slate-500 mt-3">La tonalidad se detecta sola al subir lotes. Aquí puedes analizar remixes antiguos pendientes (tarda; deja la página abierta) o corregir una tonalidad.</p>
                 </div>
+            
+
+                <!-- Herramientas de búsqueda/playlist para usuarios; no en el dashboard admin -->
+                <section class="bg-white border border-brand-border rounded-2xl p-5 shadow-sm space-y-4">
+                  <div><h3 class="font-extrabold text-lg">Buscar y organizar remixes</h3><p class="text-xs text-slate-500">Busca por artista, título, género, tonalidad, Clean/Dirty o BPM; selecciona resultados para playlist o descarga autorizada.</p></div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <input id="djBatchText" oninput="djBatchSearchDebounced()" placeholder="Buscar artista, canción o remixer" class="border border-brand-border rounded-lg p-2.5 text-sm">
+                    <select id="djBatchGenre" onchange="djBatchSearch()" class="border border-brand-border rounded-lg p-2.5 text-sm"><option value="">Todos los géneros</option></select>
+                    <select id="djBatchKey" onchange="djBatchSearch()" class="border border-brand-border rounded-lg p-2.5 text-sm"><option value="">Todas las tonalidades</option></select>
+                    <select id="djBatchVersion" onchange="djBatchSearch()" class="border border-brand-border rounded-lg p-2.5 text-sm"><option value="">Clean/Dirty: todos</option><option value="Clean">Clean</option><option value="Dirty">Dirty</option><option value="none">Sin definir</option></select>
+                    <input id="djBatchBpmMin" type="number" min="0" oninput="djBatchSearchDebounced()" placeholder="BPM mínimo" class="border border-brand-border rounded-lg p-2.5 text-sm">
+                    <input id="djBatchBpmMax" type="number" min="0" oninput="djBatchSearchDebounced()" placeholder="BPM máximo" class="border border-brand-border rounded-lg p-2.5 text-sm">
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2"><button onclick="djBatchToggleAll(true)" class="bg-slate-100 rounded-lg px-3 py-2 text-xs font-bold">Marcar todos</button><button onclick="djBatchToggleAll(false)" class="bg-slate-100 rounded-lg px-3 py-2 text-xs font-bold">Desmarcar</button><span id="djBatchInfo" class="text-xs text-slate-500">Escribe o elige un filtro para comenzar.</span></div>
+                  <div id="djBatchResults" class="max-h-[28rem] overflow-y-auto space-y-2"></div>
+                  <div class="flex flex-wrap gap-2 items-center border-t border-brand-border pt-4"><select id="djBatchTarget" onchange="djBatchTargetChange()" class="border border-brand-border rounded-lg p-2 text-xs"><option value="new">Crear playlist nueva</option></select><input id="djBatchPlName" placeholder="Nombre de playlist" class="border border-brand-border rounded-lg p-2 text-xs"><button onclick="djBatchSave()" class="bg-slate-800 text-white rounded-lg px-4 py-2 text-xs font-bold">Guardar selección</button><button id="djBatchDlBtn" onclick="djBatchDownload()" class="bg-brand-crimson text-white rounded-lg px-4 py-2 text-xs font-bold">Descargar lote (0)</button><button onclick="djDlCancel=true" class="bg-slate-100 rounded-lg px-3 py-2 text-xs font-bold">Cancelar descarga</button></div><p id="djBatchStatus" class="text-xs text-slate-500"></p>
+                </section>
             </section>
 
             <!-- ADMIN DASHBOARD -->
@@ -977,20 +994,7 @@
                     <h4 class="font-extrabold text-lg mb-2">Analizar Dirty / Clean</h4><p class="text-xs text-slate-500 mb-3">Busca clasificación Clean/Dirty en nombre y etiquetas del MP3.</p><div class="flex gap-2"><button id="djRatingBtn" onclick="djAnalyzeRatings()" class="bg-slate-800 text-white rounded-lg px-4 py-2.5 text-xs font-bold">Analizar Dirty/Clean</button><button id="djRatingStopBtn" onclick="djRequestStop()" class="hidden bg-rose-100 text-rose-700 rounded-lg px-4 py-2.5 text-xs font-bold">Detener</button></div><p id="djRatingNotice" class="text-xs text-slate-500 mt-3"></p><p id="djRatingSummary" class="text-xs font-semibold mt-2"></p>
                   </div>
                 </section>
-                <section class="bg-white border border-brand-border rounded-2xl p-5 shadow-sm space-y-4">
-                  <div><h3 class="font-extrabold text-lg">Buscar y organizar remixes</h3><p class="text-xs text-slate-500">Busca por artista, título, género, tonalidad, Clean/Dirty o BPM; selecciona resultados para playlist o descarga autorizada.</p></div>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    <input id="djBatchText" oninput="djBatchSearchDebounced()" placeholder="Buscar artista, canción o remixer" class="border border-brand-border rounded-lg p-2.5 text-sm">
-                    <select id="djBatchGenre" onchange="djBatchSearch()" class="border border-brand-border rounded-lg p-2.5 text-sm"><option value="">Todos los géneros</option></select>
-                    <select id="djBatchKey" onchange="djBatchSearch()" class="border border-brand-border rounded-lg p-2.5 text-sm"><option value="">Todas las tonalidades</option></select>
-                    <select id="djBatchVersion" onchange="djBatchSearch()" class="border border-brand-border rounded-lg p-2.5 text-sm"><option value="">Clean/Dirty: todos</option><option value="Clean">Clean</option><option value="Dirty">Dirty</option><option value="none">Sin definir</option></select>
-                    <input id="djBatchBpmMin" type="number" min="0" oninput="djBatchSearchDebounced()" placeholder="BPM mínimo" class="border border-brand-border rounded-lg p-2.5 text-sm">
-                    <input id="djBatchBpmMax" type="number" min="0" oninput="djBatchSearchDebounced()" placeholder="BPM máximo" class="border border-brand-border rounded-lg p-2.5 text-sm">
-                  </div>
-                  <div class="flex flex-wrap items-center gap-2"><button onclick="djBatchToggleAll(true)" class="bg-slate-100 rounded-lg px-3 py-2 text-xs font-bold">Marcar todos</button><button onclick="djBatchToggleAll(false)" class="bg-slate-100 rounded-lg px-3 py-2 text-xs font-bold">Desmarcar</button><span id="djBatchInfo" class="text-xs text-slate-500">Escribe o elige un filtro para comenzar.</span></div>
-                  <div id="djBatchResults" class="max-h-[28rem] overflow-y-auto space-y-2"></div>
-                  <div class="flex flex-wrap gap-2 items-center border-t border-brand-border pt-4"><select id="djBatchTarget" onchange="djBatchTargetChange()" class="border border-brand-border rounded-lg p-2 text-xs"><option value="new">Crear playlist nueva</option></select><input id="djBatchPlName" placeholder="Nombre de playlist" class="border border-brand-border rounded-lg p-2 text-xs"><button onclick="djBatchSave()" class="bg-slate-800 text-white rounded-lg px-4 py-2 text-xs font-bold">Guardar selección</button><button id="djBatchDlBtn" onclick="djBatchDownload()" class="bg-brand-crimson text-white rounded-lg px-4 py-2 text-xs font-bold">Descargar lote (0)</button><button onclick="djDlCancel=true" class="bg-slate-100 rounded-lg px-3 py-2 text-xs font-bold">Cancelar descarga</button></div><p id="djBatchStatus" class="text-xs text-slate-500"></p>
-                </section>
+                
             </div>
         </main>
     </div>
