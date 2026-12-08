@@ -4361,6 +4361,8 @@ async function djLoadPlaylists(){
  const sel=document.getElementById('djPlaylistSelect');sel.innerHTML=activePlaylists.length?activePlaylists.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join(''):'<option value="">Crea una playlist primero…</option>';
  if(!djPlaylists.length){box.innerHTML='<p>Organiza una playlist; al descargarla se archivará automáticamente y quedará disponible en Historial.</p>';if(historyBox)historyBox.innerHTML='<p>Todavía no hay playlists descargadas.</p>';return;}
  box.innerHTML='';if(historyBox)historyBox.innerHTML='';
+ if(!activePlaylists.length)box.innerHTML='<p class="text-slate-500">No hay playlist pendiente. Agrega remixes y descarga el ZIP para archivarla; esta ventana quedará lista para la próxima.</p>';
+ if(!archivedPlaylists.length&&historyBox)historyBox.innerHTML='<p class="text-slate-500">Cuando descargues una playlist, aparecerá aquí para recuperarla o descargarla otra vez.</p>';
  for(const p of djPlaylists){
   const {data:rows,error:e}=await sb.from('playlist_tracks').select('track_id,position,tracks(id,title,genre,musical_key,camelot_key)').eq('playlist_id',p.id).order('position');
   const tracks=(Array.isArray(rows)?rows:[]).filter(r=>r.tracks);
