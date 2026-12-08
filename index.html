@@ -5119,7 +5119,7 @@ function updYears() {
     // años que ya tienen carpetas/links creados aunque aún no tengan canciones
     UPD.links.forEach(k => { const p = updParseKey(k); if (p && p.y) s.add(p.y); });
     // el admin puede elegir cualquier año (2012 hasta el año actual + 2) para crear updates nuevos
-    if (isAdmin) { for (let y = 2012; y <= cy + 2; y++) s.add(y); }
+    if (isAdmin) { for (let y = 2012; y <= Math.max(cy + 5, 2027); y++) s.add(y); s.add(2027); }
     return [...s].sort((a, b) => b - a);
 }
 function updGroups(year) {
@@ -5496,9 +5496,11 @@ async function updDownloadLink(key) {
         else if (a === 'delfolder') updDeleteFolder(key);
         else if (a === 'rm') updRemoveTrack(id);
         else if (a === 'newupd') {
-            const m = Number(document.getElementById('updNewMonth').value) || 0, y = Number(document.getElementById('updNewYear').value) || UPD.year;
-            const n = (document.getElementById('updNewName').value || '').trim().toUpperCase();
-            if (!m || !n) { alert('Elige el mes y escribe el nombre del update (por ejemplo: UPDATE 01 NOVIEMBRE).'); return; }
+            const monthEl = document.getElementById('updNewMonth'), yearEl = document.getElementById('updNewYear'), nameEl = document.getElementById('updNewName');
+            const m = Number(monthEl && monthEl.value) || 0, y = Number(yearEl && yearEl.value) || UPD.year;
+            const n = (nameEl && nameEl.value || '').trim().toUpperCase();
+            if (!m || m < 1 || m > 12 || !Number.isInteger(y) || y < 2012 || y > 2100 || !n) { alert('Selecciona un mes válido, un año entre 2012 y 2100 y escribe el nombre del update.'); return; }
+            UPD.year = y;
             updOpenPicker(y, m, n);
         }
     });
