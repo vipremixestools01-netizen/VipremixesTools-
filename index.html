@@ -1289,7 +1289,7 @@
             "Reggaeton", "Electro", "Guaracha", "Merengue", "Típico",
             "Moombahton", "Hip Hop", "Reggae", "Techno", "Transición",
             "SEGWAY", "Trap", "Rock", "Salsa",
-            "Amapiano", "Mashup", "House", "Open Show"
+            "Amapiano", "Mashup", "Live Mashup", "House", "Open Show"
         ];
 
         // START CLEAN (NO DEFAULT DEMO SONGS)
@@ -4337,17 +4337,30 @@ async function djDownloadPlaylistZip(playlistId, playlistName){
   const blob=await zip.generateAsync({type:'blob',compression:'STORE'},meta=>say('Empaquetando ZIP… '+Math.round(meta.percent)+'%'));
   const objectUrl=URL.createObjectURL(blob),a=document.createElement('a');a.href=objectUrl;a.download=safe(playlistName||'VIPREMIXESTOOLS Playlist')+'.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
   say('ZIP generado: '+tracks.length+' canciones ('+(blob.size/1024/1024).toFixed(1)+' MB).');
+  // Tras completar la descarga, archiva la playlist conservando sus pistas en la nube para futuras recuperaciones.
+  if(!String((await sb.from('playlists').select('description').eq('id',playlistId).single()).data?.description||'').startsWith(ARCHIVE_MARK)){
+   const {data:pl,error:plErr}=await sb.from('playlists').select('description').eq('id',playlistId).single();
+   if(plErr)throw plErr;
+   const desc=String(pl?.description||'').replace(/^\[VIPDJ_ARCHIVED_ZIP\]\s*/,'');
+   const {error:archErr}=await sb.from('playlists').update({description:ARCHIVE_MARK+' '+desc,updated_at:new Date().toISOString()}).eq('id',playlistId);
+   if(archErr)throw archErr;
+   showToast('Playlist archivada en Historial. Lista la ventana para organizar la próxima.');
+   await djLoadPlaylists();
+  }
  }catch(e){console.error('djDownloadPlaylistZip',e);say('Error al crear ZIP: '+(e.message||e));}finally{if(button)button.disabled=false;}
 }
+const ARCHIVE_MARK='[VIPDJ_ARCHIVED_ZIP]';
 async function djLoadPlaylists(){
  const box=document.getElementById('djPlaylistResults'),historyBox=document.getElementById('djHistoryResults');box.innerHTML='<p>Cargando playlists…</p>';if(historyBox)historyBox.innerHTML='<p>Cargando historial…</p>';
  const {data,error}=await sb.from('playlists').select('id,name,description,genre,updated_at').order('updated_at',{ascending:false});
  if(error){box.textContent='No se pudieron cargar las playlists: '+error.message;return;}
  djPlaylists=Array.isArray(data)?data:[];
- {const t=document.getElementById('djBatchTarget');if(t){const old=t.value;t.innerHTML='<option value="new">+ Nueva playlist…</option>'+djPlaylists.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('');if(old&&[...t.options].some(o=>o.value===old))t.value=old;djBatchTargetChange();}}
- const sel=document.getElementById('djPlaylistSelect');sel.innerHTML=djPlaylists.length?djPlaylists.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join(''):'<option value="">Crea una playlist primero…</option>';
- if(!djPlaylists.length){box.innerHTML='<p>Aún no tienes playlists. Crea la primera arriba.</p>';if(historyBox)historyBox.innerHTML='<p>Todavía no hay playlists guardadas en tu cuenta.</p>';return;}
- box.innerHTML='';
+ const activePlaylists=djPlaylists.filter(p=>!String(p.description||'').startsWith(ARCHIVE_MARK));
+ const archivedPlaylists=djPlaylists.filter(p=>String(p.description||'').startsWith(ARCHIVE_MARK));
+ {const t=document.getElementById('djBatchTarget');if(t){const old=t.value;t.innerHTML='<option value="new">+ Nueva playlist…</option>'+activePlaylists.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('');if(old&&[...t.options].some(o=>o.value===old))t.value=old;djBatchTargetChange();}}
+ const sel=document.getElementById('djPlaylistSelect');sel.innerHTML=activePlaylists.length?activePlaylists.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join(''):'<option value="">Crea una playlist primero…</option>';
+ if(!djPlaylists.length){box.innerHTML='<p>Organiza una playlist; al descargarla se archivará automáticamente y quedará disponible en Historial.</p>';if(historyBox)historyBox.innerHTML='<p>Todavía no hay playlists descargadas.</p>';return;}
+ box.innerHTML='';if(historyBox)historyBox.innerHTML='';
  for(const p of djPlaylists){
   const {data:rows,error:e}=await sb.from('playlist_tracks').select('track_id,position,tracks(id,title,genre,musical_key,camelot_key)').eq('playlist_id',p.id).order('position');
   const tracks=(Array.isArray(rows)?rows:[]).filter(r=>r.tracks);
@@ -4357,10 +4370,12 @@ async function djLoadPlaylists(){
    if(!folders.has(key))folders.set(key,{name:genre,items:[]});
    folders.get(key).items.push(t);
   }
-  if(historyBox){
+  const isArchived=String(p.description||'').startsWith(ARCHIVE_MARK);
+  if(isArchived&&historyBox){
    const stamp=p.updated_at?new Date(p.updated_at).toLocaleString('es-DO',{dateStyle:'medium',timeStyle:'short'}):'Guardada en tu cuenta';
    historyBox.insertAdjacentHTML('beforeend','<div class="border border-brand-border rounded-xl p-4 flex flex-wrap items-center gap-3"><div class="min-w-0 flex-1"><div class="font-bold text-slate-800">'+escapeHtml(p.name)+'</div><div class="text-[11px] text-slate-500 mt-1">'+tracks.length+' remix(es) · Última actualización: '+escapeHtml(stamp)+'</div><div class="text-[11px] text-slate-500">'+escapeHtml(p.genre||'Varios géneros')+' · Guardada en la nube</div></div><button id="djHistoryZipButton-'+escapeHtml(p.id)+'" onclick="djDownloadPlaylistZip(this.dataset.pid,this.dataset.pname)" data-pid="'+escapeHtml(p.id)+'" data-pname="'+escapeHtml(p.name)+'" class="bg-brand-crimson text-white rounded-lg px-3 py-2 text-[11px] font-bold"><i class="fa-solid fa-file-zipper mr-1"></i> Volver a descargar ZIP</button><p id="djHistoryZipStatus-'+escapeHtml(p.id)+'" class="w-full text-[11px] text-slate-500"></p></div>');
   }
+  if(isArchived)continue;
   const folderHtml=[...folders.values()].sort((a,b)=>a.name.localeCompare(b.name,'es')).map(folder=>`
    <details class="mt-2 rounded-lg border border-slate-600 bg-slate-900/70 overflow-hidden" open>
     <summary class="cursor-pointer select-none px-3 py-3 flex items-center gap-2 font-bold text-slate-100 bg-slate-800"><i class="fa-solid fa-folder text-amber-400"></i><span>${escapeHtml(folder.name)}</span><span class="ml-auto text-slate-300 font-normal">${folder.items.length} remix(es)</span></summary>
