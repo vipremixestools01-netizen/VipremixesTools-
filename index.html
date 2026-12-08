@@ -1959,31 +1959,32 @@ function filterByDj(name) {
             if (!hasMembership()) { openPaywallModal(); return; }
             if (!currentUser) { openLoginModal(); return; }
             try {
-                // El género del remix decide automáticamente en qué playlist se guarda.
-                const genre = String(track.genre || '').trim() || 'Sin género';
-                const { data: playlists, error } = await sb.from('playlists').select('id,name,genre').order('updated_at', { ascending: false });
-                if (error) throw error;
-                const choices = Array.isArray(playlists) ? playlists : [];
-                let target = choices.find(p => String(p.genre || '').trim().toLowerCase() === genre.toLowerCase());
-                if (!target) {
-                    const { data: created, error: createError } = await sb.from('playlists').insert({ name: genre + ' · Playlist', genre }).select('id,name,genre').single();
-                    if (createError) throw createError;
-                    target = created;
+                const {data:all,error}=await sb.from('playlists').select('id,name,description,updated_at').order('updated_at',{ascending:false});
+                if(error)throw error;
+                let active=(all||[]).filter(p=>!String(p.description||'').startsWith(ARCHIVE_MARK));
+                // Mantener un único espacio de trabajo activo. Los antiguos se conservan en Historial.
+                if(active.length>1){
+                    for(const old of active.slice(1)){
+                        const {error:e}=await sb.from('playlists').update({description:ARCHIVE_MARK+' '+String(old.description||''),updated_at:new Date().toISOString()}).eq('id',old.id);
+                        if(e)throw e;
+                    }
+                    active=active.slice(0,1);
                 }
-                const { data: existing, error: checkError } = await sb.from('playlist_tracks').select('track_id').eq('playlist_id', target.id).eq('track_id', track.id).maybeSingle();
-                if (checkError) throw checkError;
-                if (existing) { showToast('Este remix ya está guardado en ' + target.name + '.'); return; }
-                const { data: rows, error: rowsError } = await sb.from('playlist_tracks').select('position').eq('playlist_id', target.id);
-                if (rowsError) throw rowsError;
-                const position = (rows || []).reduce((max, row) => Math.max(max, Number(row.position) + 1), 0);
-                const { error: insertError } = await sb.from('playlist_tracks').insert({ playlist_id: target.id, track_id: track.id, position });
-                if (insertError) throw insertError;
-                showToast('Agregado automáticamente a ' + target.name + '.');
-                if (typeof djLoadPlaylists === 'function' && !document.getElementById('djStudioView').classList.contains('hidden')) await djLoadPlaylists();
-            } catch (e) {
-                console.error('djCatalogAddTrack', e);
-                alert('No se pudo agregar la canción: ' + (e.message || e));
-            }
+                let target=active[0];
+                if(!target){
+                    const {data:created,error:e}=await sb.from('playlists').insert({name:'Playlist en preparación',genre:null}).select('id,name,description').single();
+                    if(e)throw e;target=created;
+                }
+                const {data:existing,error:ce}=await sb.from('playlist_tracks').select('track_id').eq('playlist_id',target.id).eq('track_id',track.id).maybeSingle();
+                if(ce)throw ce;if(existing){showToast('Este remix ya está en la playlist actual.');return;}
+                const {data:rows,error:re}=await sb.from('playlist_tracks').select('position').eq('playlist_id',target.id);
+                if(re)throw re;
+                const position=(rows||[]).reduce((m,r)=>Math.max(m,Number(r.position)+1),0);
+                const {error:ie}=await sb.from('playlist_tracks').insert({playlist_id:target.id,track_id:track.id,position});
+                if(ie)throw ie;
+                showToast('Remix agregado a la única playlist activa. El ZIP lo organiza por género.');
+                if(typeof djLoadPlaylists==='function'&&!document.getElementById('djStudioView').classList.contains('hidden'))await djLoadPlaylists();
+            }catch(e){console.error('djCatalogAddTrack',e);alert('No se pudo agregar la canción: '+(e.message||e));}
         }
         function handleDownloadClick(index) {
             const hasActiveMembership = hasMembership();
@@ -4355,8 +4356,13 @@ async function djLoadPlaylists(){
  const {data,error}=await sb.from('playlists').select('id,name,description,genre,updated_at').order('updated_at',{ascending:false});
  if(error){box.textContent='No se pudieron cargar las playlists: '+error.message;return;}
  djPlaylists=Array.isArray(data)?data:[];
- const activePlaylists=djPlaylists.filter(p=>!String(p.description||'').startsWith(ARCHIVE_MARK));
- const archivedPlaylists=djPlaylists.filter(p=>String(p.description||'').startsWith(ARCHIVE_MARK));
+ let activePlaylists=djPlaylists.filter(p=>!String(p.description||'').startsWith(ARCHIVE_MARK));
+ let archivedPlaylists=djPlaylists.filter(p=>String(p.description||'').startsWith(ARCHIVE_MARK));
+ if(activePlaylists.length>1){
+  const extras=activePlaylists.slice(1);
+  for(const old of extras){const {error:ae}=await sb.from('playlists').update({description:ARCHIVE_MARK+' '+String(old.description||''),updated_at:new Date().toISOString()}).eq('id',old.id);if(ae){box.textContent='No se pudieron ordenar las playlists antiguas: '+ae.message;return;}old.description=ARCHIVE_MARK+' '+String(old.description||'');}
+  activePlaylists=activePlaylists.slice(0,1);archivedPlaylists=djPlaylists.filter(p=>String(p.description||'').startsWith(ARCHIVE_MARK));
+ }
  {const t=document.getElementById('djBatchTarget');if(t){const old=t.value;t.innerHTML='<option value="new">+ Nueva playlist…</option>'+activePlaylists.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('');if(old&&[...t.options].some(o=>o.value===old))t.value=old;djBatchTargetChange();}}
  const sel=document.getElementById('djPlaylistSelect');sel.innerHTML=activePlaylists.length?activePlaylists.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join(''):'<option value="">Crea una playlist primero…</option>';
  if(!djPlaylists.length){box.innerHTML='<p>Organiza una playlist; al descargarla se archivará automáticamente y quedará disponible en Historial.</p>';if(historyBox)historyBox.innerHTML='<p>Todavía no hay playlists descargadas.</p>';return;}
