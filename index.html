@@ -863,6 +863,7 @@
 
                 <div class="flex flex-wrap gap-2" role="tablist">
                     <button id="djTabBtn-playlists" onclick="djShowTab('playlists')" class="rounded-xl px-4 py-2.5 text-sm font-bold transition"><i class="fa-solid fa-list-music mr-1.5"></i>Mis playlists</button>
+                    <button id="djTabBtn-history" onclick="djShowTab('history')" class="rounded-xl px-4 py-2.5 text-sm font-bold transition"><i class="fa-solid fa-clock-rotate-left mr-1.5"></i>Historial y descargas</button>
                     <button id="djTabBtn-keys" onclick="djShowTab('keys')" class="hidden rounded-xl px-4 py-2.5 text-sm font-bold transition"><i class="fa-solid fa-key mr-1.5"></i>Tonalidades (admin)</button>
                     <button id="djTabBtn-genres" onclick="djShowTab('genres')" class="hidden rounded-xl px-4 py-2.5 text-sm font-bold transition"><i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i>Organizar géneros (admin)</button>
                     <button id="djTabBtn-delete" onclick="djShowTab('delete')" class="hidden rounded-xl px-4 py-2.5 text-sm font-bold transition"><i class="fa-solid fa-trash-can mr-1.5"></i>Eliminar en lote (admin)</button>
@@ -885,6 +886,12 @@
                         <div class="flex gap-2"><select id="djCompatibleKey" class="min-w-0 flex-1 border border-brand-border rounded-lg p-2.5 text-sm"></select><button onclick="djFindCompatible()" class="bg-slate-100 hover:bg-slate-200 rounded-lg px-4 py-2 text-xs font-bold">Buscar</button></div>
                         <div id="djCompatibleResults" class="mt-3 space-y-2 text-xs text-slate-600 max-h-96 overflow-y-auto"></div>
                     </div>
+                </div>
+
+                <div id="djTab-history" class="hidden bg-white border border-brand-border rounded-2xl p-5 shadow-sm">
+                    <h3 class="font-extrabold text-lg mb-1">Historial de playlists</h3>
+                    <p class="text-xs text-slate-500 mb-4">Tus playlists quedan guardadas en tu cuenta. Puedes volver aquí desde cualquier computadora y descargar otra vez los remixes.</p>
+                    <div id="djHistoryResults" class="space-y-3 text-xs text-slate-600"><p>Cargando historial…</p></div>
                 </div>
 
                 <!-- TAB: CLASIFICAR GENEROS DE ARCHIVOS YA PUBLICADOS -->
@@ -1952,44 +1959,32 @@ function filterByDj(name) {
             if (!hasMembership()) { openPaywallModal(); return; }
             if (!currentUser) { openLoginModal(); return; }
             try {
+                // El género del remix decide automáticamente en qué playlist se guarda.
+                const genre = String(track.genre || '').trim() || 'Sin género';
                 const { data: playlists, error } = await sb.from('playlists').select('id,name,genre').order('updated_at', { ascending: false });
                 if (error) throw error;
                 const choices = Array.isArray(playlists) ? playlists : [];
-                const promptText = 'Agregar "' + track.title + '" a playlist:\n' +
-                    choices.map((p,i) => (i+1)+'. '+p.name+(p.genre?' ['+p.genre+']':'')).join('\n') +
-                    (choices.length?'\n':'') + '0. Crear playlist nueva';
-                const answer = prompt(promptText, choices.length ? '1' : '0');
-                if (answer === null) return;
-                const choice = answer.trim();
-                let playlistId = null;
-                if (choice === '0' || !choices.length) {
-                    const suggested = (track.genre ? track.genre+' · ' : '') + 'Playlist';
-                    const name = prompt('Nombre de la nueva playlist:', suggested);
-                    if (!name || !name.trim()) return;
-                    const { data: created, error: createError } = await sb.from('playlists').insert({ name: name.trim(), genre: track.genre || null }).select('id').single();
+                let target = choices.find(p => String(p.genre || '').trim().toLowerCase() === genre.toLowerCase());
+                if (!target) {
+                    const { data: created, error: createError } = await sb.from('playlists').insert({ name: genre + ' · Playlist', genre }).select('id,name,genre').single();
                     if (createError) throw createError;
-                    playlistId = created.id;
-                } else {
-                    const selected = Number(choice);
-                    if (!Number.isInteger(selected) || selected < 1 || selected > choices.length) { alert('Selecciona un número válido de playlist.'); return; }
-                    playlistId = choices[selected-1].id;
+                    target = created;
                 }
-                const { data: existing, error: checkError } = await sb.from('playlist_tracks').select('track_id').eq('playlist_id', playlistId).eq('track_id', track.id).maybeSingle();
+                const { data: existing, error: checkError } = await sb.from('playlist_tracks').select('track_id').eq('playlist_id', target.id).eq('track_id', track.id).maybeSingle();
                 if (checkError) throw checkError;
-                if (existing) { showToast('Esta canción ya está en esa playlist.'); return; }
-                const { data: rows, error: rowsError } = await sb.from('playlist_tracks').select('position').eq('playlist_id', playlistId);
+                if (existing) { showToast('Este remix ya está guardado en ' + target.name + '.'); return; }
+                const { data: rows, error: rowsError } = await sb.from('playlist_tracks').select('position').eq('playlist_id', target.id);
                 if (rowsError) throw rowsError;
-                const position = (rows||[]).reduce((max,row)=>Math.max(max,Number(row.position)+1),0);
-                const { error: insertError } = await sb.from('playlist_tracks').insert({ playlist_id: playlistId, track_id: track.id, position });
+                const position = (rows || []).reduce((max, row) => Math.max(max, Number(row.position) + 1), 0);
+                const { error: insertError } = await sb.from('playlist_tracks').insert({ playlist_id: target.id, track_id: track.id, position });
                 if (insertError) throw insertError;
-                showToast('Canción agregada a la playlist.');
+                showToast('Agregado automáticamente a ' + target.name + '.');
                 if (typeof djLoadPlaylists === 'function' && !document.getElementById('djStudioView').classList.contains('hidden')) await djLoadPlaylists();
             } catch (e) {
                 console.error('djCatalogAddTrack', e);
                 alert('No se pudo agregar la canción: ' + (e.message || e));
             }
         }
-
         function handleDownloadClick(index) {
             const hasActiveMembership = hasMembership();
             if (!hasActiveMembership) {
@@ -4319,7 +4314,7 @@ async function djAnalyzePendingCatalog(mode){
 }
 
 async function djDownloadPlaylistZip(playlistId, playlistName){
- const status=document.getElementById('djZipStatus-'+playlistId),button=document.getElementById('djZipButton-'+playlistId);
+ const status=document.getElementById('djZipStatus-'+playlistId)||document.getElementById('djHistoryZipStatus-'+playlistId),button=document.getElementById('djZipButton-'+playlistId)||document.getElementById('djHistoryZipButton-'+playlistId);
  const say=msg=>{if(status)status.textContent=msg;};
  if(!currentUser){openLoginModal();return;}if(!hasMembership()){openPaywallModal();return;}
  if(typeof JSZip==='undefined'){say('No cargó el módulo ZIP. Recarga e inténtalo de nuevo.');return;}
@@ -4345,13 +4340,13 @@ async function djDownloadPlaylistZip(playlistId, playlistName){
  }catch(e){console.error('djDownloadPlaylistZip',e);say('Error al crear ZIP: '+(e.message||e));}finally{if(button)button.disabled=false;}
 }
 async function djLoadPlaylists(){
- const box=document.getElementById('djPlaylistResults');box.innerHTML='<p>Cargando playlists…</p>';
+ const box=document.getElementById('djPlaylistResults'),historyBox=document.getElementById('djHistoryResults');box.innerHTML='<p>Cargando playlists…</p>';if(historyBox)historyBox.innerHTML='<p>Cargando historial…</p>';
  const {data,error}=await sb.from('playlists').select('id,name,description,genre,updated_at').order('updated_at',{ascending:false});
  if(error){box.textContent='No se pudieron cargar las playlists: '+error.message;return;}
  djPlaylists=Array.isArray(data)?data:[];
  {const t=document.getElementById('djBatchTarget');if(t){const old=t.value;t.innerHTML='<option value="new">+ Nueva playlist…</option>'+djPlaylists.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join('');if(old&&[...t.options].some(o=>o.value===old))t.value=old;djBatchTargetChange();}}
  const sel=document.getElementById('djPlaylistSelect');sel.innerHTML=djPlaylists.length?djPlaylists.map(p=>`<option value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</option>`).join(''):'<option value="">Crea una playlist primero…</option>';
- if(!djPlaylists.length){box.innerHTML='<p>Aún no tienes playlists. Crea la primera arriba.</p>';return;}
+ if(!djPlaylists.length){box.innerHTML='<p>Aún no tienes playlists. Crea la primera arriba.</p>';if(historyBox)historyBox.innerHTML='<p>Todavía no hay playlists guardadas en tu cuenta.</p>';return;}
  box.innerHTML='';
  for(const p of djPlaylists){
   const {data:rows,error:e}=await sb.from('playlist_tracks').select('track_id,position,tracks(id,title,genre,musical_key,camelot_key)').eq('playlist_id',p.id).order('position');
@@ -4361,6 +4356,10 @@ async function djLoadPlaylists(){
    const t=row.tracks,genre=(t.genre||'Sin género').trim()||'Sin género',key=genre.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();
    if(!folders.has(key))folders.set(key,{name:genre,items:[]});
    folders.get(key).items.push(t);
+  }
+  if(historyBox){
+   const stamp=p.updated_at?new Date(p.updated_at).toLocaleString('es-DO',{dateStyle:'medium',timeStyle:'short'}):'Guardada en tu cuenta';
+   historyBox.insertAdjacentHTML('beforeend','<div class="border border-brand-border rounded-xl p-4 flex flex-wrap items-center gap-3"><div class="min-w-0 flex-1"><div class="font-bold text-slate-800">'+escapeHtml(p.name)+'</div><div class="text-[11px] text-slate-500 mt-1">'+tracks.length+' remix(es) · Última actualización: '+escapeHtml(stamp)+'</div><div class="text-[11px] text-slate-500">'+escapeHtml(p.genre||'Varios géneros')+' · Guardada en la nube</div></div><button id="djHistoryZipButton-'+escapeHtml(p.id)+'" onclick="djDownloadPlaylistZip(this.dataset.pid,this.dataset.pname)" data-pid="'+escapeHtml(p.id)+'" data-pname="'+escapeHtml(p.name)+'" class="bg-brand-crimson text-white rounded-lg px-3 py-2 text-[11px] font-bold"><i class="fa-solid fa-file-zipper mr-1"></i> Volver a descargar ZIP</button><p id="djHistoryZipStatus-'+escapeHtml(p.id)+'" class="w-full text-[11px] text-slate-500"></p></div>');
   }
   const folderHtml=[...folders.values()].sort((a,b)=>a.name.localeCompare(b.name,'es')).map(folder=>`
    <details class="mt-2 rounded-lg border border-slate-600 bg-slate-900/70 overflow-hidden" open>
@@ -4460,11 +4459,12 @@ async function djAnalyzePopularity(opts){
 
 function djShowTab(name){
  if(['keys','genres','delete'].includes(name)&&!isAdmin)name='playlists';djTab=name;if(name==='delete'&&typeof djDelInit==='function')setTimeout(djDelInit,0);djAnalyzeRefreshUI();
- ['playlists','keys','genres','delete'].forEach(n=>{
+ ['playlists','history','keys','genres','delete'].forEach(n=>{
   const p=document.getElementById('djTab-'+n),b=document.getElementById('djTabBtn-'+n);if(!p||!b)return;
   p.classList.toggle('hidden',n!==name);
   b.className=(b.classList.contains('hidden')?'hidden ':'')+'rounded-xl px-4 py-2.5 text-sm font-bold transition '+(n===name?'bg-brand-crimson text-white shadow':'bg-white border border-brand-border text-slate-600 hover:bg-slate-50');
  });
+ if(name==='history')djLoadPlaylists();
 }
 // ===== CLASIFICACION EN LOTE DE GENEROS PARA ARCHIVOS YA PUBLICADOS =====
 let djGenreMatches=[];
