@@ -4423,7 +4423,8 @@ async function djDownloadPlaylistZip(playlistId, playlistName){
    say('Descargando '+(i+1)+'/'+tracks.length+' · '+filename);
    const url=isB2(t.storage_path)?(await audioApi({action:'download',path:t.storage_path,filename})).url:await signedUrl(t.storage_path,120,{download:filename});
    const response=await fetch(url);if(!response.ok)throw new Error('Falló '+filename+' ('+response.status+')');
-   zip.file(filename,await response.blob(),{compression:'STORE'});
+   const folder=safe(t.genre||'Sin género');
+   zip.file(folder+'/'+filename,await response.blob(),{compression:'STORE'});
   }
   const blob=await zip.generateAsync({type:'blob',compression:'STORE'},meta=>say('Empaquetando ZIP… '+Math.round(meta.percent)+'%'));
   const objectUrl=URL.createObjectURL(blob),a=document.createElement('a');a.href=objectUrl;a.download=safe(playlistName||'VIPREMIXESTOOLS Playlist')+'.zip';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
