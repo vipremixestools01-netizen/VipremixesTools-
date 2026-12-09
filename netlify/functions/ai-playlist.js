@@ -16,6 +16,7 @@ exports.handler = async event => {
   const genre = String(body.genre || "").slice(0, 80);
   const count = Math.min(100, Math.max(10, Number(body.count) || 50));
   const style = ["popular", "recent", "bpm"].includes(body.style) ? body.style : "popular";
+  const year = /^(201[4-9]|202[0-7])$/.test(String(body.year || "")) ? String(body.year) : "";
   let tracks = Array.isArray(body.tracks) ? body.tracks.filter(t => t && t.id && t.title).map(t => ({
     id: String(t.id), title: String(t.title || ""), artist: String(t.artist || ""),
     remixer: String(t.remixer || ""), genre: String(t.genre || ""), bpm: Number(t.bpm) || null,
@@ -24,6 +25,7 @@ exports.handler = async event => {
   })) : [];
   const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
   if (genre) tracks = tracks.filter(t => normalize(t.genre) === normalize(genre));
+  if (year) tracks = tracks.filter(t => String(t.releaseDate || t.date || "").match(/(?:19|20)\\d{2}/)?.[0] === year);
   if (!tracks.length) return json(200, { playlist: [], missing: [], message: "No hay canciones de ese género en tu catálogo." });
   const dateOf = t => t.releaseDate || t.date || "";
   tracks.sort((a, b) => style === "recent"
@@ -39,10 +41,11 @@ exports.handler = async event => {
     const chart = (chartData.data || []).map((t, i) => ({ rank: t.rank || i + 1, title: t.title, artist: t.artist?.name || "" }));
     const prompt = {
       genre: genre || "Todos los géneros",
+      year: year || "Cualquier año",
       count,
       style,
       guidance: style === "bpm" ? "Ordena para mezclar con BPM y tonalidades compatibles cuando existan." : style === "recent" ? "Prioriza lanzamientos recientes." : "Prioriza éxitos y popularidad.",
-      deezerGlobalTop: chart,
+      deezerGlobalTop: year ? [] : chart,
       vipCatalog: tracks.map(t => ({ id: String(t.id), title: t.title, artist: t.artist, remixer: t.remixer, genre: t.genre, bpm: t.bpm, key: t.key, camelot: t.camelot, popularity: t.popularity, releaseDate: t.releaseDate }))
     };
     const aiRes = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -53,7 +56,7 @@ exports.handler = async event => {
         temperature: 0.2,
         response_format: { type: "json_object" },
         messages: [
-          { role: "system", content: 'Eres curador musical para DJs. Responde solo JSON: {"playlist":[{"id":"ID exacto del catálogo","reason":"motivo breve"}]}. Solo puedes elegir IDs presentes en vipCatalog; nunca inventes canciones ni IDs. Respeta el género y no repitas canciones.' },
+          { role: "system", content: 'Eres curador musical para DJs. Si se indica un año, selecciona únicamente canciones cuya fecha del catálogo corresponda a ese año. Responde solo JSON: {"playlist":[{"id":"ID exacto del catálogo","reason":"motivo breve"}]}. Solo puedes elegir IDs presentes en vipCatalog; nunca inventes canciones ni IDs. Respeta el género y no repitas canciones.' },
           { role: "user", content: JSON.stringify(prompt) }
         ]
       })
