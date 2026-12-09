@@ -4540,7 +4540,7 @@ async function djAIGenerate(){
  status.textContent=year?'Buscando los éxitos y el apoyo de DJs de '+year+' y comparándolos con tu catálogo…':'Consultando el Top mundial y comparándolo con tus remixes…';results.classList.add('hidden');
  try{
   const session=await requireSession();
-  const normalizeAI=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+  const normalizeAI=v=>String(v||'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
   let aiPool=allRemixes.filter(t=>!isVideoTrack(t)&&t.id&&t.title&&(!genre||normalizeAI(t.genre)===normalizeAI(genre)));
   const aiDate=t=>String(t.releaseDate||t.date||'');
   aiPool.sort((a,b)=>style==='recent'?aiDate(b).localeCompare(aiDate(a)):style==='bpm'?Number(Boolean(b.bpm&&b.camelotKey))-Number(Boolean(a.bpm&&a.camelotKey))||((Number(b.popularity)||0)-(Number(a.popularity)||0)):((Number(b.popularity)||0)-(Number(a.popularity)||0))||aiDate(b).localeCompare(aiDate(a)));
