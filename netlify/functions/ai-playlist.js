@@ -2,12 +2,12 @@
 const json = (statusCode, data) => ({ statusCode, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }, body: JSON.stringify(data) });
 exports.handler = async event => {
   if (event.httpMethod !== "POST") return json(405, { error: "Usa POST." });
-  const token = String(event.headers?.authorization || event.headers?.Authorization || "").replace(/^Bearer\\s+/i, "");
+  const token = String(event.headers?.authorization || event.headers?.Authorization || "").replace(/^Bearer\s+/i, "");
   if (!token) return json(401, { error: "Inicia sesión para crear una playlist." });
   const supabaseUrl = process.env.SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_ANON_KEY;
   if (!supabaseUrl || !supabaseKey) return json(503, { error: "Configura SUPABASE_URL y SUPABASE_ANON_KEY en Netlify." });
-  const valid = await fetch(supabaseUrl.replace(/\\/+$/, "") + "/auth/v1/user", { headers: { apikey: supabaseKey, Authorization: "Bearer " + token } });
+  const valid = await fetch(supabaseUrl.replace(/\/+$/, "") + "/auth/v1/user", { headers: { apikey: supabaseKey, Authorization: "Bearer " + token } });
   if (!valid.ok) return json(401, { error: "La sesión expiró. Vuelve a iniciar sesión." });
   const aiKey = process.env.OPENAI_API_KEY;
   if (!aiKey) return json(503, { error: "Falta OPENAI_API_KEY en las variables privadas de Netlify." });
@@ -22,9 +22,8 @@ exports.handler = async event => {
     remixer: String(t.remixer || ""), genre: String(t.genre || ""), bpm: Number(t.bpm) || null,
     key: String(t.key || ""), camelot: String(t.camelot || ""), popularity: Number(t.popularity) || 0
   })) : [];
-  const normalize = value => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\\s+/g, " ").trim();
+  const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
   if (genre) tracks = tracks.filter(t => normalize(t.genre) === normalize(genre));
-  if (!tracks.length) return json(200, { playlist: [], referenceTracks: [], message: "No hay canciones de ese género en tu catálogo." });
   tracks.sort((a, b) => style === "bpm"
     ? (Number(Boolean(b.bpm && b.camelot)) - Number(Boolean(a.bpm && a.camelot))) || (b.popularity - a.popularity)
     : (b.popularity - a.popularity));
@@ -63,6 +62,7 @@ exports.handler = async event => {
         rank: t.rank || i + 1, title: t.title, artist: t.artist?.name || "", unique_dj_support: 0
       }));
     }
+    if (!tracks.length) return json(200, { playlist: [], referenceTracks, chartSource, year, message: "No hay canciones de ese género en tu catálogo." });
     const prompt = {
       genre: genre || "Todos los géneros",
       year: year || "Cualquier año",
