@@ -1,6 +1,6 @@
 // Netlify Function: entrega y gestiona audios alojados en Backblaze B2 (solo los que empiezan por "b2/").
 // Las canciones antiguas siguen en Supabase y no pasan por aquí.
-// Variables de entorno: B2_KEY_ID, B2_APP_KEY, B2_BUCKET, B2_ENDPOINT
+// Variables de entorno: credenciales de Backblaze configuradas en Netlify
 const crypto = require('crypto');
 
 const SUPABASE_URL = 'https://' + 'hcyuwwwwwdqzxjrfqcyf' + '.supabase' + '.co';
@@ -83,7 +83,7 @@ function b2Config() {
 
   // Solo se muestran NOMBRES de variables, nunca sus valores.
   const missing = [];
-  if (!accessKey) missing.push('B2_KEY_ID');
+  if (!accessKey) missing.push('Backblaze key ID');
   if (!secret) missing.push('B2_APP_KEY');
   if (!bucket) missing.push('B2_BUCKET');
   if (!host) missing.push('B2_ENDPOINT');
