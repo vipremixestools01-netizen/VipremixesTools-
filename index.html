@@ -4503,7 +4503,7 @@ async function djLoadPlaylists(){
   const tracks=(Array.isArray(rows)?rows:[]).filter(r=>r.tracks);
   const folders=new Map();
   for(const row of tracks){
-   const t=row.tracks,genre=(t.genre||'Sin género').trim()||'Sin género',key=genre.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();
+   const t=row.tracks,genre=(t.genre||'Sin género').trim()||'Sin género',key=genre.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
    if(!folders.has(key))folders.set(key,{name:genre,items:[]});
    folders.get(key).items.push(t);
   }
@@ -4540,7 +4540,7 @@ async function djAIGenerate(){
  status.textContent=year?'Buscando los éxitos y el apoyo de DJs de '+year+' y comparándolos con tu catálogo…':'Consultando el Top mundial y comparándolo con tus remixes…';results.classList.add('hidden');
  try{
   const session=await requireSession();
-  const normalizeAI=v=>String(v||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\\s+/g,' ').trim();
+  const normalizeAI=v=>String(v||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
   let aiPool=allRemixes.filter(t=>!isVideoTrack(t)&&t.id&&t.title&&(!genre||normalizeAI(t.genre)===normalizeAI(genre)));
   const aiDate=t=>String(t.releaseDate||t.date||'');
   aiPool.sort((a,b)=>style==='recent'?aiDate(b).localeCompare(aiDate(a)):style==='bpm'?Number(Boolean(b.bpm&&b.camelotKey))-Number(Boolean(a.bpm&&a.camelotKey))||((Number(b.popularity)||0)-(Number(a.popularity)||0)):((Number(b.popularity)||0)-(Number(a.popularity)||0))||aiDate(b).localeCompare(aiDate(a)));
@@ -4551,7 +4551,7 @@ async function djAIGenerate(){
   const byId=new Map(allRemixes.map(t=>[String(t.id),t]));
   djAISelection=(data.playlist||[]).filter(x=>byId.has(String(x.id))).map(x=>({id:String(x.id),reason:String(x.reason||'Seleccionada por la IA')}));
   djAITracks=allRemixes.filter(t=>djAISelection.some(x=>x.id===String(t.id)));
-  if(!djAISelection.length)throw new Error('La IA no encontró coincidencias suficientes. Prueba otro género o criterio.');
+
   const chosen=new Map(djAISelection.map(x=>[x.id,x.reason]));
   document.getElementById('djAITrackResults').innerHTML=djAITracks.map((t,i)=>'<label class="flex items-start gap-2 rounded-lg border border-white/10 bg-white/5 p-2.5 text-xs"><input type="checkbox" class="dj-ai-track mt-0.5 accent-indigo-400" value="'+escapeHtml(String(t.id))+'" checked><span class="min-w-0 flex-1"><span class="block font-bold text-white">'+(i+1)+'. '+escapeHtml(t.title)+'</span><span class="block text-[10px] text-slate-300 mt-0.5">'+escapeHtml(t.artist||t.remixer||'Artista no indicado')+' · '+escapeHtml(t.genre||'Sin género')+(t.bpm?' · '+escapeHtml(t.bpm)+' BPM':'')+(t.camelotKey?' · '+escapeHtml(t.camelotKey):'')+'</span><span class="block text-[10px] text-indigo-200 mt-1">'+escapeHtml(chosen.get(String(t.id))||'')+'</span></span></label>').join('');
   const referenceTracks=Array.isArray(data.referenceTracks)?data.referenceTracks:[];
@@ -4567,7 +4567,7 @@ async function djAIGenerate(){
   document.getElementById('djAIMissing').innerHTML=missing.slice(0,30).map(x=>'<div class="rounded-md bg-white/5 px-2 py-1.5">'+escapeHtml(x.title||'')+' <span class="text-slate-400">— '+escapeHtml(x.artist||'')+'</span>'+(x.unique_dj_support?'<span class="text-indigo-200"> · '+escapeHtml(x.unique_dj_support)+' DJs</span>':'')+'</div>').join('');
   const sourceLabel=data.chartSource==='1001Tracklists DJ Annual Chart'?'ranking anual de apoyo DJ de 1001Tracklists':data.chartSource==='1001Tracklists Trending Chart'?'tendencias actuales usadas como proyección para 2027':data.chartSource||'Top global de Deezer';
   document.getElementById('djAIResultSummary').textContent=djAITracks.length+' canciones encontradas en VIP · '+(year?'Referencia '+year:'Top global')+' · '+sourceLabel+'. '+missing.length+' éxitos de referencia no encontrados. Revisa y desmarca las que no quieras.';
-  results.classList.remove('hidden');status.textContent='Playlist preparada. Selecciona las canciones y agrégalas a una playlist existente.';
+  results.classList.remove('hidden');status.textContent=djAITracks.length?'Playlist preparada. Selecciona las canciones y agrégalas a una playlist existente.':'No encontré remixes coincidentes en tu catálogo. Revisa la lista de éxitos que te faltan.';
  }catch(e){console.error('VIP AI Playlist',e);status.textContent='No se pudo generar la playlist: '+(e.message||e);}
  finally{btn.disabled=false;btn.innerHTML='<i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Crear playlist con IA';}
 }
