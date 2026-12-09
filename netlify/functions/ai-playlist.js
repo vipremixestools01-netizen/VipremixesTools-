@@ -16,8 +16,22 @@ exports.handler = async event => {
   const genre = String(body.genre || "").slice(0, 80);
   const count = Math.min(100, Math.max(10, Number(body.count) || 50));
   const style = ["popular", "recent", "bpm"].includes(body.style) ? body.style : "popular";
-  const tracks = Array.isArray(body.tracks) ? body.tracks.slice(0, 350) : [];
-  if (!tracks.length) return json(400, { error: "El catálogo está vacío." });
+  let tracks = Array.isArray(body.tracks) ? body.tracks.filter(t => t && t.id && t.title).map(t => ({
+    id: String(t.id), title: String(t.title || ""), artist: String(t.artist || ""),
+    remixer: String(t.remixer || ""), genre: String(t.genre || ""), bpm: Number(t.bpm) || null,
+    key: String(t.key || ""), camelot: String(t.camelot || ""), popularity: Number(t.popularity) || 0,
+    releaseDate: String(t.releaseDate || ""), date: String(t.date || "")
+  })) : [];
+  const normalize = value => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\\s+/g, " ").trim();
+  if (genre) tracks = tracks.filter(t => normalize(t.genre) === normalize(genre));
+  if (!tracks.length) return json(200, { playlist: [], missing: [], message: "No hay canciones de ese género en tu catálogo." });
+  const dateOf = t => t.releaseDate || t.date || "";
+  tracks.sort((a, b) => style === "recent"
+    ? dateOf(b).localeCompare(dateOf(a))
+    : style === "bpm"
+      ? (Number(Boolean(b.bpm && b.camelot)) - Number(Boolean(a.bpm && a.camelot))) || (b.popularity - a.popularity)
+      : (b.popularity - a.popularity) || dateOf(b).localeCompare(dateOf(a)));
+  tracks = tracks.slice(0, 350);
   try {
     const chartRes = await fetch("https://api.deezer.com/chart/0/tracks?limit=100");
     if (!chartRes.ok) throw new Error("No se pudo consultar el Top Global de Deezer.");
