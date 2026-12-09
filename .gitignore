@@ -1,0 +1,8 @@
+# Environment variables and local secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies and local build output
+node_modules/
+.netlify/

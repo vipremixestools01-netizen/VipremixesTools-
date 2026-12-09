@@ -959,20 +959,21 @@
                     <div id="djAICard" class="xl:col-span-2 rounded-2xl overflow-hidden border border-indigo-200 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white shadow-lg">
  <div class="p-5 md:p-6">
   <div class="flex flex-wrap items-center justify-between gap-3">
-   <div><div class="text-[11px] font-black tracking-[.22em] text-indigo-300">VIPREMIXESTOOLS</div><h3 class="text-2xl font-black mt-1"><i class="fa-solid fa-wand-magic-sparkles mr-2 text-indigo-300"></i>VIP AI PLAYLIST</h3><p class="text-xs text-slate-300 mt-1">Combina el Top mundial de Deezer con los remixes que ya están en tu catálogo.</p></div>
+   <div><div class="text-[11px] font-black tracking-[.22em] text-indigo-300">VIPREMIXESTOOLS</div><h3 class="text-2xl font-black mt-1"><i class="fa-solid fa-wand-magic-sparkles mr-2 text-indigo-300"></i>VIP AI PLAYLIST</h3><p class="text-xs text-slate-300 mt-1">Busca éxitos por año y apoyo de DJs, y encuentra cuáles ya tienes en tu catálogo.</p></div>
    <span class="rounded-full border border-indigo-300/30 bg-indigo-400/10 px-3 py-1.5 text-[10px] font-bold text-indigo-200">IA para DJs</span>
   </div>
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-5">
    <label class="text-xs font-semibold text-slate-200">Género<select id="djAIGenre" class="mt-1 block w-full rounded-lg border border-white/15 bg-slate-800 px-3 py-2.5 text-sm text-white"><option value="">Todos los géneros</option></select></label>
    <label class="text-xs font-semibold text-slate-200">Cantidad<select id="djAICount" class="mt-1 block w-full rounded-lg border border-white/15 bg-slate-800 px-3 py-2.5 text-sm text-white"><option>20</option><option>30</option><option selected>50</option><option>100</option></select></label>
    <label class="text-xs font-semibold text-slate-200">Criterio<select id="djAIStyle" class="mt-1 block w-full rounded-lg border border-white/15 bg-slate-800 px-3 py-2.5 text-sm text-white"><option value="popular">Más populares</option><option value="recent">Más recientes</option><option value="bpm">Mejor combinación de BPM y tonalidad</option></select></label>
+   <label class="text-xs font-semibold text-slate-200">Año<select id="djAIYear" class="mt-1 block w-full rounded-lg border border-white/15 bg-slate-800 px-3 py-2.5 text-sm text-white"><option value="">Todos los años</option><option value="2014">2014</option><option value="2015">2015</option><option value="2016">2016</option><option value="2017">2017</option><option value="2018">2018</option><option value="2019">2019</option><option value="2020">2020</option><option value="2021">2021</option><option value="2022">2022</option><option value="2023">2023</option><option value="2024">2024</option><option value="2025">2025</option><option value="2026">2026</option><option value="2027">2027</option></select></label>
    <div class="flex items-end"><button id="djAIGenerateBtn" type="button" onclick="djAIGenerate()" class="w-full rounded-lg bg-indigo-500 hover:bg-indigo-400 px-4 py-2.5 text-sm font-extrabold text-white"><i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Crear playlist con IA</button></div>
   </div>
   <p id="djAIStatus" class="mt-3 text-xs text-slate-300" role="status">Selecciona un género o deja “Todos” para explorar el catálogo completo.</p>
   <div id="djAIResults" class="hidden mt-4 rounded-xl border border-white/10 bg-slate-950/60 p-4">
    <div class="flex flex-wrap items-center justify-between gap-3"><div><h4 class="font-extrabold">Tu selección inteligente</h4><p id="djAIResultSummary" class="text-[11px] text-slate-300 mt-1"></p></div><button type="button" onclick="djAISave()" class="rounded-lg bg-emerald-500 hover:bg-emerald-400 px-4 py-2 text-xs font-extrabold text-white"><i class="fa-solid fa-plus mr-1"></i> Agregar a mi playlist</button></div>
    <div id="djAITrackResults" class="mt-3 grid grid-cols-1 md:grid-cols-2 gap-2"></div>
-   <div id="djAIMissingWrap" class="hidden mt-5 border-t border-white/10 pt-4"><h5 class="text-xs font-bold text-amber-300">Éxitos del Top mundial que no aparecen en tu catálogo</h5><div id="djAIMissing" class="mt-2 grid grid-cols-1 md:grid-cols-2 gap-1 text-[11px] text-slate-300"></div></div>
+   <div id="djAIMissingWrap" class="hidden mt-5 border-t border-white/10 pt-4"><h5 class="text-xs font-bold text-amber-300">Éxitos de la referencia que no aparecen en tu catálogo</h5><div id="djAIMissing" class="mt-2 grid grid-cols-1 md:grid-cols-2 gap-1 text-[11px] text-slate-300"></div></div>
   </div>
  </div>
 </div>
@@ -4502,7 +4503,7 @@ async function djLoadPlaylists(){
   const tracks=(Array.isArray(rows)?rows:[]).filter(r=>r.tracks);
   const folders=new Map();
   for(const row of tracks){
-   const t=row.tracks,genre=(t.genre||'Sin género').trim()||'Sin género',key=genre.normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();
+   const t=row.tracks,genre=(t.genre||'Sin género').trim()||'Sin género',key=genre.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
    if(!folders.has(key))folders.set(key,{name:genre,items:[]});
    folders.get(key).items.push(t);
   }
@@ -4534,30 +4535,51 @@ async function djAIGenerate(){
  const genre=document.getElementById('djAIGenre').value;
  const count=Math.min(100,Math.max(10,Number(document.getElementById('djAICount').value)||50));
  const style=document.getElementById('djAIStyle').value;
- btn.disabled=true;btn.innerHTML='<i class="fa-solid fa-spinner fa-spin mr-1"></i> Analizando catálogo y Top mundial…';
- status.textContent='Consultando el Top mundial y comparándolo con tus remixes…';results.classList.add('hidden');
+ const year=document.getElementById('djAIYear')?.value||'';
+ btn.disabled=true;btn.innerHTML='<i class="fa-solid fa-spinner fa-spin mr-1"></i> Investigando éxitos y catálogo…';
+ status.textContent=year?'Buscando los éxitos y el apoyo de DJs de '+year+' y comparándolos con tu catálogo…':'Consultando el Top mundial y comparándolo con tus remixes…';results.classList.add('hidden');
  try{
   const session=await requireSession();
-  const normalizeAI=v=>String(v||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\\s+/g,' ').trim();
-  let aiPool=allRemixes.filter(t=>!isVideoTrack(t)&&t.id&&t.title&&(!genre||normalizeAI(t.genre)===normalizeAI(genre)));
-  const aiDate=t=>String(t.releaseDate||t.date||'');
-  aiPool.sort((a,b)=>style==='recent'?aiDate(b).localeCompare(aiDate(a)):style==='bpm'?Number(Boolean(b.bpm&&b.camelotKey))-Number(Boolean(a.bpm&&a.camelotKey))||((Number(b.popularity)||0)-(Number(a.popularity)||0)):((Number(b.popularity)||0)-(Number(a.popularity)||0))||aiDate(b).localeCompare(aiDate(a)));
-  const tracks=aiPool.slice(0,250).map(t=>({id:String(t.id),title:String(t.title||''),artist:String(t.artist||''),remixer:String(t.remixer||''),genre:String(t.genre||''),bpm:Number(t.bpm)||null,key:String(t.musicalKey||''),camelot:String(t.camelotKey||''),popularity:Number(t.popularity)||0,releaseDate:String(t.releaseDate||''),date:String(t.date||'')}));
-  const response=await fetch('/.netlify/functions/ai-playlist',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({genre,count,style,tracks})});
+  const normalizeAI=v=>String(v||'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+  const words=v=>normalizeAI(v).split(' ').filter(Boolean);
+  const overlap=(a,b)=>{const aa=words(a),bb=words(b);if(!aa.length||!bb.length)return 0;const set=new Set(bb);return aa.filter(w=>set.has(w)).length/Math.max(aa.length,bb.length);};
+  const refResponse=await fetch('/.netlify/functions/ai-playlist',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({mode:'reference',genre,year})});
+  const refData=await refResponse.json().catch(()=>({}));
+  if(!refResponse.ok)throw new Error(refData.error||('Error '+refResponse.status));
+  const referenceTracks=Array.isArray(refData.referenceTracks)?refData.referenceTracks:[];
+  const aiPool=allRemixes.filter(t=>!isVideoTrack(t)&&t.id&&t.title&&(!genre||normalizeAI(t.genre)===normalizeAI(genre)));
+  const candidates=aiPool.map(t=>{
+   let bestRank=Infinity,bestScore=0;
+   referenceTracks.forEach(hit=>{
+    const titleScore=overlap(hit.title,t.title),artistScore=overlap(hit.artist,t.artist||t.remixer);
+    if(titleScore>=0.72&&(artistScore>=0.45||!hit.artist||!t.artist&&!t.remixer||titleScore>=0.9)){
+     const rank=Number(hit.rank)||9999,score=titleScore+artistScore*0.25;
+     if(rank<bestRank||(rank===bestRank&&score>bestScore)){bestRank=rank;bestScore=score;}
+    }
+   });
+   return bestRank<Infinity?{t,rank:bestRank,score:bestScore}:null;
+  }).filter(Boolean).sort((a,b)=>a.rank-b.rank||b.score-a.score||(Number(b.t.popularity)||0)-(Number(a.t.popularity)||0));
+  const tracks=candidates.slice(0,250).map(({t})=>({id:String(t.id),title:String(t.title||''),artist:String(t.artist||''),remixer:String(t.remixer||''),genre:String(t.genre||''),bpm:Number(t.bpm)||null,key:String(t.musicalKey||''),camelot:String(t.camelotKey||''),popularity:Number(t.popularity)||0}));
+  const response=await fetch('/.netlify/functions/ai-playlist',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({mode:'generate',genre,count,style,year,tracks,referenceTracks,chartSource:refData.chartSource})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||('Error '+response.status));
   const byId=new Map(allRemixes.map(t=>[String(t.id),t]));
   djAISelection=(data.playlist||[]).filter(x=>byId.has(String(x.id))).map(x=>({id:String(x.id),reason:String(x.reason||'Seleccionada por la IA')}));
   djAITracks=allRemixes.filter(t=>djAISelection.some(x=>x.id===String(t.id)));
-  if(!djAISelection.length)throw new Error('La IA no encontró coincidencias suficientes. Prueba otro género o criterio.');
+
   const chosen=new Map(djAISelection.map(x=>[x.id,x.reason]));
   document.getElementById('djAITrackResults').innerHTML=djAITracks.map((t,i)=>'<label class="flex items-start gap-2 rounded-lg border border-white/10 bg-white/5 p-2.5 text-xs"><input type="checkbox" class="dj-ai-track mt-0.5 accent-indigo-400" value="'+escapeHtml(String(t.id))+'" checked><span class="min-w-0 flex-1"><span class="block font-bold text-white">'+(i+1)+'. '+escapeHtml(t.title)+'</span><span class="block text-[10px] text-slate-300 mt-0.5">'+escapeHtml(t.artist||t.remixer||'Artista no indicado')+' · '+escapeHtml(t.genre||'Sin género')+(t.bpm?' · '+escapeHtml(t.bpm)+' BPM':'')+(t.camelotKey?' · '+escapeHtml(t.camelotKey):'')+'</span><span class="block text-[10px] text-indigo-200 mt-1">'+escapeHtml(chosen.get(String(t.id))||'')+'</span></span></label>').join('');
-  const missing=Array.isArray(data.missing)?data.missing:[];
+  const missing=referenceTracks.filter(hit=>!allRemixes.some(t=>{
+   if(isVideoTrack(t))return false;
+   const titleScore=overlap(hit.title,t.title),artistScore=overlap(hit.artist,t.artist||t.remixer);
+   return titleScore>=0.72&&(artistScore>=0.45||!hit.artist||!t.artist&&!t.remixer||titleScore>=0.9);
+  }));
   const wrap=document.getElementById('djAIMissingWrap');
   wrap.classList.toggle('hidden',!missing.length);
-  document.getElementById('djAIMissing').innerHTML=missing.slice(0,20).map(x=>'<div class="rounded-md bg-white/5 px-2 py-1.5">'+escapeHtml(x.title||'')+' <span class="text-slate-400">— '+escapeHtml(x.artist||'')+'</span></div>').join('');
-  document.getElementById('djAIResultSummary').textContent=djAITracks.length+' canciones encontradas en VIP · fuente externa: Deezer Global Chart. Revisa y desmarca las que no quieras.';
-  results.classList.remove('hidden');status.textContent='Playlist preparada. Selecciona las canciones y agrégalas a una playlist existente.';
+  document.getElementById('djAIMissing').innerHTML=missing.slice(0,30).map(x=>'<div class="rounded-md bg-white/5 px-2 py-1.5">'+escapeHtml(x.title||'')+' <span class="text-slate-400">— '+escapeHtml(x.artist||'')+'</span>'+(x.unique_dj_support?'<span class="text-indigo-200"> · '+escapeHtml(x.unique_dj_support)+' DJs</span>':'')+'</div>').join('');
+  const sourceName=data.chartSource||refData.chartSource; const sourceLabel=sourceName==='1001Tracklists DJ Annual Chart'?'ranking anual de apoyo DJ de 1001Tracklists':sourceName==='1001Tracklists Trending Chart'?'tendencias actuales usadas como proyección para 2027':sourceName||'Top global de Deezer';
+  document.getElementById('djAIResultSummary').textContent=djAITracks.length+' canciones encontradas en VIP · '+(year?'Referencia '+year:'Top global')+' · '+sourceLabel+'. '+missing.length+' éxitos de referencia no encontrados. Revisa y desmarca las que no quieras.';
+  results.classList.remove('hidden');status.textContent=djAITracks.length?'Playlist preparada. Selecciona las canciones y agrégalas a una playlist existente.':'No encontré remixes coincidentes en tu catálogo. Revisa la lista de éxitos que te faltan.';
  }catch(e){console.error('VIP AI Playlist',e);status.textContent='No se pudo generar la playlist: '+(e.message||e);}
  finally{btn.disabled=false;btn.innerHTML='<i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Crear playlist con IA';}
 }
