@@ -48,18 +48,36 @@ exports.handler = async event => {
       const apiKey = process.env.APISH_API_KEY;
       if (!apiKey) return json(503, { error: "Para buscar éxitos históricos y apoyo de DJs, agrega APISH_API_KEY en Netlify. Es la API de charts de 1001Tracklists; el selector de año no filtra las fechas de tus remixes." });
       const isForecast = Number(year) > new Date().getFullYear();
-      const params = new URLSearchParams({ chart: isForecast ? "trending" : "annual", page: "1", limit: "200" });
-      if (!isForecast) params.set("year", year);
-      const chartRes = await fetch("https://api.api.sh/1001tracklists/v1/charts?" + params.toString(), {
-        headers: { "x-api-key": apiKey, Accept: "application/json" }
-      });
-      const chartData = await chartRes.json().catch(() => ({}));
-      if (!chartRes.ok || chartData.success === false) return json(502, { error: chartData.error || "No se pudo consultar el ranking histórico de DJs." });
-      referenceTracks = (Array.isArray(chartData.tracks) ? chartData.tracks : []).map((t, i) => ({
-        rank: Number(t.rank) || i + 1, title: String(t.title || ""), artist: String(t.artist || ""),
-        genre: String(t.genre || ""), unique_dj_support: Number(t.unique_dj_support) || 0,
-        tracklist_plays: Number(t.tracklist_plays) || 0, url: String(t.url || "")
-      })).filter(t => t.title);
+      // API.SH pagina los charts con next_page; "limit" no es un parámetro
+      // documentado para este endpoint. Reunimos hasta 200 temas para que la
+      // comparación no se limite a las primeras 20 posiciones.
+      let page = 1;
+      const seenChartTracks = new Set();
+      while (page && page <= 20 && referenceTracks.length < 200) {
+        const params = new URLSearchParams({ chart: isForecast ? "trending" : "annual", page: String(page) });
+        if (!isForecast) params.set("year", year);
+        const chartRes = await fetch("https://api.api.sh/1001tracklists/v1/charts?" + params.toString(), {
+          headers: { "x-api-key": apiKey, Accept: "application/json" }
+        });
+        const chartData = await chartRes.json().catch(() => ({}));
+        if (!chartRes.ok || chartData.success === false) return json(502, { error: chartData.error || "No se pudo consultar el ranking histórico de DJs." });
+        const pageTracks = Array.isArray(chartData.tracks) ? chartData.tracks : [];
+        pageTracks.forEach((t, i) => {
+          const title = String(t.title || "");
+          const artist = String(t.artist || "");
+          const identity = String(t.id || (artist + "|" + title)).toLowerCase();
+          if (!title || seenChartTracks.has(identity)) return;
+          seenChartTracks.add(identity);
+          referenceTracks.push({
+            rank: Number(t.rank) || referenceTracks.length + 1, title, artist,
+            genre: String(t.genre || ""), unique_dj_support: Number(t.unique_dj_support) || 0,
+            tracklist_plays: Number(t.tracklist_plays) || 0, url: String(t.url || "")
+          });
+        });
+        const nextPage = Number(chartData.next_page);
+        page = Number.isInteger(nextPage) && nextPage > page ? nextPage : 0;
+      }
+      referenceTracks = referenceTracks.slice(0, 200);
       if (!referenceTracks.length) return json(502, { error: "La fuente no devolvió canciones para ese año. Prueba otro año." });
       chartSource = isForecast ? "1001Tracklists Trending Chart" : "1001Tracklists DJ Annual Chart";
       yearGuidance = isForecast
