@@ -25,7 +25,7 @@ exports.handler = async event => {
   })) : [];
   const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
   if (genre) tracks = tracks.filter(t => normalize(t.genre) === normalize(genre));
-  if (year) tracks = tracks.filter(t => String(t.releaseDate || t.date || "").match(/(?:19|20)\\d{2}/)?.[0] === year);
+  if (year) tracks = tracks.filter(t => String(t.releaseDate || t.date || "").match(/(?:19|20)\d{2}/)?.[0] === year);
   if (!tracks.length) return json(200, { playlist: [], missing: [], message: "No hay canciones de ese género en tu catálogo." });
   const dateOf = t => t.releaseDate || t.date || "";
   tracks.sort((a, b) => style === "recent"
