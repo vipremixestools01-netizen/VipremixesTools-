@@ -40,6 +40,10 @@ exports.handler = async event => {
         tracklist_plays: Number(t.tracklist_plays) || 0, url: String(t.url || "")
       })).filter(t => t.title);
       chartSource = String(body.chartSource || (year ? (Number(year) > new Date().getFullYear() ? "1001Tracklists Trending Chart" : "1001Tracklists DJ Annual Chart") : "Deezer Global Top Tracks"));
+      yearGuidance = Number(year) > new Date().getFullYear()
+        ? "El año es futuro: las tendencias actuales son solo una proyección para 2027, no éxitos confirmados."
+        : year ? "El año filtra únicamente el chart histórico de DJ. No filtres los remixes por fecha; prioriza el puesto y el apoyo de DJs distintos."
+        : "Usa el Top Global de Deezer como referencia.";
     } else if (year) {
       const apiKey = process.env.APISH_API_KEY;
       if (!apiKey) return json(503, { error: "Para buscar éxitos históricos y apoyo de DJs, agrega APISH_API_KEY en Netlify. Es la API de charts de 1001Tracklists; el selector de año no filtra las fechas de tus remixes." });
