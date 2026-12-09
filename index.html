@@ -1593,6 +1593,9 @@
 
         const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
         function monthLabel(ym) { const [y, m] = ym.split('-'); return `${MESES[parseInt(m, 10) - 1]} ${y}`; }
+        // Desde este año hacia abajo el catálogo se muestra solo por año (sin desplegar meses).
+        const YEAR_ONLY_MAX = 2024;
+        function isYearOnly(y) { return Number(y) <= YEAR_ONLY_MAX; }
         let expandedMonthYear = currentMonthFilter === 'ALL' ? String(new Date().getFullYear()) : String(currentMonthFilter).slice(0,4);
         function renderMonthFilter() {
             const select = document.getElementById('monthSelectFilter');
@@ -1607,19 +1610,20 @@
             if (trigger) trigger.innerHTML = escapeHtml(selectedLabel) + ' <i class="fa-solid fa-chevron-down"></i>';
             menu.innerHTML = '<button type="button" class="month-all-option '+(currentMonthFilter==='ALL'?'active':'')+'" onclick="filterByMonth(\'ALL\');closeNavFilters()">Todos los meses y años</button>' +
                 years.map(year => {
-                    const open = expandedMonthYear === year;
+                    const yearOnly = isYearOnly(year);
+                    const open = !yearOnly && expandedMonthYear === year;
                     const yearCount = countPrefix(year);
                     const monthsHtml = MESES.map((name,i) => {
                         const ym = year+'-'+String(i+1).padStart(2,'0');
                         const count = countPrefix(ym);
                         return '<button type="button" class="month-child-option '+(currentMonthFilter===ym?'active':'')+'" onclick="filterByMonth(\''+ym+'\');closeNavFilters()"><span>'+name+'</span><small>'+count+'</small></button>';
                     }).join('');
-                    return '<section class="month-year-group"><div class="month-year-row"><button type="button" class="month-year-select '+(currentMonthFilter===year?'active':'')+'" onclick="selectMonthYear(\''+year+'\',event)"><span>'+year+'</span><small>'+yearCount+' canciones</small></button><button type="button" class="month-year-toggle" aria-label="Mostrar meses de '+year+'" onclick="toggleMonthYear(\''+year+'\',event)"><i class="fa-solid fa-chevron-'+(open?'up':'down')+'"></i></button></div><div class="month-year-children '+(open?'':'hidden')+'">'+monthsHtml+'</div></section>';
+                    return '<section class="month-year-group"><div class="month-year-row"><button type="button" class="month-year-select '+(currentMonthFilter===year?'active':'')+'" onclick="selectMonthYear(\''+year+'\',event)"><span>'+year+'</span><small>'+yearCount+' canciones</small></button>'+(yearOnly?'':'<button type="button" class="month-year-toggle" aria-label="Mostrar meses de '+year+'" onclick="toggleMonthYear(\''+year+'\',event)"><i class="fa-solid fa-chevron-'+(open?'up':'down')+'"></i></button>')+'</div>'+(yearOnly?'':'<div class="month-year-children '+(open?'':'hidden')+'">'+monthsHtml+'</div>')+'</section>';
                 }).join('');
         }
-        function selectMonthYear(year, event) { if (event) event.stopPropagation(); currentMonthFilter = year; expandedMonthYear = year; renderTracksTable(); renderMonthFilter(); }
-        function toggleMonthYear(year, event) { if (event) event.stopPropagation(); expandedMonthYear = expandedMonthYear === year ? '' : year; renderMonthFilter(); }
-        function filterByMonth(ym) { currentMonthFilter = ym; if (ym !== 'ALL') expandedMonthYear = ym.slice(0,4); renderTracksTable(); renderMonthFilter(); }
+        function selectMonthYear(year, event) { if (event) event.stopPropagation(); currentMonthFilter = year; expandedMonthYear = isYearOnly(year) ? '' : year; renderTracksTable(); renderMonthFilter(); if (isYearOnly(year)) closeNavFilters(); }
+        function toggleMonthYear(year, event) { if (event) event.stopPropagation(); if (isYearOnly(year)) return; expandedMonthYear = expandedMonthYear === year ? '' : year; renderMonthFilter(); }
+        function filterByMonth(ym) { currentMonthFilter = ym; if (ym !== 'ALL' && !isYearOnly(ym.slice(0,4))) expandedMonthYear = ym.slice(0,4); renderTracksTable(); renderMonthFilter(); }
         function renderRatingFilter() {
             const select = document.getElementById('ratingSelectFilter');
             if (!select) return;
