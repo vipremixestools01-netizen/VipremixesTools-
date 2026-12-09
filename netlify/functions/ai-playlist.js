@@ -33,7 +33,14 @@ exports.handler = async event => {
   let chartSource = "Deezer Global Top Tracks";
   let yearGuidance = "Sin año seleccionado: usa el Top Global de Deezer como señal de popularidad actual.";
   try {
-    if (year) {
+    if (Array.isArray(body.referenceTracks)) {
+      referenceTracks = body.referenceTracks.slice(0, 200).map((t, i) => ({
+        rank: Number(t.rank) || i + 1, title: String(t.title || ""), artist: String(t.artist || ""),
+        genre: String(t.genre || ""), unique_dj_support: Number(t.unique_dj_support) || 0,
+        tracklist_plays: Number(t.tracklist_plays) || 0, url: String(t.url || "")
+      })).filter(t => t.title);
+      chartSource = String(body.chartSource || (year ? (Number(year) > new Date().getFullYear() ? "1001Tracklists Trending Chart" : "1001Tracklists DJ Annual Chart") : "Deezer Global Top Tracks"));
+    } else if (year) {
       const apiKey = process.env.APISH_API_KEY;
       if (!apiKey) return json(503, { error: "Para buscar éxitos históricos y apoyo de DJs, agrega APISH_API_KEY en Netlify. Es la API de charts de 1001Tracklists; el selector de año no filtra las fechas de tus remixes." });
       const isForecast = Number(year) > new Date().getFullYear();
@@ -62,6 +69,7 @@ exports.handler = async event => {
         rank: t.rank || i + 1, title: t.title, artist: t.artist?.name || "", unique_dj_support: 0
       }));
     }
+    if (body.mode === "reference") return json(200, { referenceTracks, chartSource, year, forecast: Number(year) > new Date().getFullYear() });
     if (!tracks.length) return json(200, { playlist: [], referenceTracks, chartSource, year, message: "No hay canciones de ese género en tu catálogo." });
     const prompt = {
       genre: genre || "Todos los géneros",
