@@ -2,12 +2,12 @@
 const json = (statusCode, data) => ({ statusCode, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }, body: JSON.stringify(data) });
 exports.handler = async event => {
   if (event.httpMethod !== "POST") return json(405, { error: "Usa POST." });
-  const token = String(event.headers?.authorization || event.headers?.Authorization || "").replace(/^Bearer\s+/i, "");
+  const token = String(event.headers?.authorization || event.headers?.Authorization || "").replace(/^Bearer\\s+/i, "");
   if (!token) return json(401, { error: "Inicia sesión para crear una playlist." });
   const supabaseUrl = process.env.SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_ANON_KEY;
   if (!supabaseUrl || !supabaseKey) return json(503, { error: "Configura SUPABASE_URL y SUPABASE_ANON_KEY en Netlify." });
-  const valid = await fetch(supabaseUrl.replace(/\/+$/, "") + "/auth/v1/user", { headers: { apikey: supabaseKey, Authorization: "Bearer " + token } });
+  const valid = await fetch(supabaseUrl.replace(/\\/+$/, "") + "/auth/v1/user", { headers: { apikey: supabaseKey, Authorization: "Bearer " + token } });
   if (!valid.ok) return json(401, { error: "La sesión expiró. Vuelve a iniciar sesión." });
   const aiKey = process.env.OPENAI_API_KEY;
   if (!aiKey) return json(503, { error: "Falta OPENAI_API_KEY en las variables privadas de Netlify." });
@@ -20,33 +20,59 @@ exports.handler = async event => {
   let tracks = Array.isArray(body.tracks) ? body.tracks.filter(t => t && t.id && t.title).map(t => ({
     id: String(t.id), title: String(t.title || ""), artist: String(t.artist || ""),
     remixer: String(t.remixer || ""), genre: String(t.genre || ""), bpm: Number(t.bpm) || null,
-    key: String(t.key || ""), camelot: String(t.camelot || ""), popularity: Number(t.popularity) || 0,
-    releaseDate: String(t.releaseDate || ""), date: String(t.date || "")
+    key: String(t.key || ""), camelot: String(t.camelot || ""), popularity: Number(t.popularity) || 0
   })) : [];
-  const normalize = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  const normalize = value => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\\s+/g, " ").trim();
   if (genre) tracks = tracks.filter(t => normalize(t.genre) === normalize(genre));
-  if (year) tracks = tracks.filter(t => String(t.releaseDate || t.date || "").match(/(?:19|20)\d{2}/)?.[0] === year);
-  if (!tracks.length) return json(200, { playlist: [], missing: [], message: "No hay canciones de ese género en tu catálogo." });
-  const dateOf = t => t.releaseDate || t.date || "";
-  tracks.sort((a, b) => style === "recent"
-    ? dateOf(b).localeCompare(dateOf(a))
-    : style === "bpm"
-      ? (Number(Boolean(b.bpm && b.camelot)) - Number(Boolean(a.bpm && a.camelot))) || (b.popularity - a.popularity)
-      : (b.popularity - a.popularity) || dateOf(b).localeCompare(dateOf(a)));
+  if (!tracks.length) return json(200, { playlist: [], referenceTracks: [], message: "No hay canciones de ese género en tu catálogo." });
+  tracks.sort((a, b) => style === "bpm"
+    ? (Number(Boolean(b.bpm && b.camelot)) - Number(Boolean(a.bpm && a.camelot))) || (b.popularity - a.popularity)
+    : (b.popularity - a.popularity));
   tracks = tracks.slice(0, 350);
+
+  let referenceTracks = [];
+  let chartSource = "Deezer Global Top Tracks";
+  let yearGuidance = "Sin año seleccionado: usa el Top Global de Deezer como señal de popularidad actual.";
   try {
-    const chartRes = await fetch("https://api.deezer.com/chart/0/tracks?limit=100");
-    if (!chartRes.ok) throw new Error("No se pudo consultar el Top Global de Deezer.");
-    const chartData = await chartRes.json();
-    const chart = (chartData.data || []).map((t, i) => ({ rank: t.rank || i + 1, title: t.title, artist: t.artist?.name || "" }));
+    if (year) {
+      const apiKey = process.env.APISH_API_KEY;
+      if (!apiKey) return json(503, { error: "Para buscar éxitos históricos y apoyo de DJs, agrega APISH_API_KEY en Netlify. Es la API de charts de 1001Tracklists; el selector de año no filtra las fechas de tus remixes." });
+      const isForecast = Number(year) > new Date().getFullYear();
+      const params = new URLSearchParams({ chart: isForecast ? "trending" : "annual", page: "1", limit: "200" });
+      if (!isForecast) params.set("year", year);
+      const chartRes = await fetch("https://api.api.sh/1001tracklists/v1/charts?" + params.toString(), {
+        headers: { "x-api-key": apiKey, Accept: "application/json" }
+      });
+      const chartData = await chartRes.json().catch(() => ({}));
+      if (!chartRes.ok || chartData.success === false) return json(502, { error: chartData.error || "No se pudo consultar el ranking histórico de DJs." });
+      referenceTracks = (Array.isArray(chartData.tracks) ? chartData.tracks : []).map((t, i) => ({
+        rank: Number(t.rank) || i + 1, title: String(t.title || ""), artist: String(t.artist || ""),
+        genre: String(t.genre || ""), unique_dj_support: Number(t.unique_dj_support) || 0,
+        tracklist_plays: Number(t.tracklist_plays) || 0, url: String(t.url || "")
+      })).filter(t => t.title);
+      if (!referenceTracks.length) return json(502, { error: "La fuente no devolvió canciones para ese año. Prueba otro año." });
+      chartSource = isForecast ? "1001Tracklists Trending Chart" : "1001Tracklists DJ Annual Chart";
+      yearGuidance = isForecast
+        ? "El año solicitado es futuro. Usa las tendencias actuales solo como proyección orientativa para 2027; no afirmes que son éxitos confirmados de 2027 ni inventes datos futuros."
+        : "Usa exclusivamente el ranking anual histórico indicado como referencia del año seleccionado. Prioriza el puesto y unique_dj_support (cantidad de DJs distintos que tocaron cada tema). El año se refiere a la investigación musical, NUNCA a las fechas de los remixes del catálogo.";
+    } else {
+      const chartRes = await fetch("https://api.deezer.com/chart/0/tracks?limit=100");
+      if (!chartRes.ok) throw new Error("No se pudo consultar el Top Global de Deezer.");
+      const chartData = await chartRes.json();
+      referenceTracks = (chartData.data || []).map((t, i) => ({
+        rank: t.rank || i + 1, title: t.title, artist: t.artist?.name || "", unique_dj_support: 0
+      }));
+    }
     const prompt = {
       genre: genre || "Todos los géneros",
       year: year || "Cualquier año",
       count,
       style,
-      guidance: style === "bpm" ? "Ordena para mezclar con BPM y tonalidades compatibles cuando existan." : style === "recent" ? "Prioriza lanzamientos recientes." : "Prioriza éxitos y popularidad.",
-      deezerGlobalTop: year ? [] : chart,
-      vipCatalog: tracks.map(t => ({ id: String(t.id), title: t.title, artist: t.artist, remixer: t.remixer, genre: t.genre, bpm: t.bpm, key: t.key, camelot: t.camelot, popularity: t.popularity, releaseDate: t.releaseDate }))
+      source: chartSource,
+      yearGuidance,
+      guidance: style === "bpm" ? "Dentro de los temas del catálogo que correspondan musicalmente a la referencia, prioriza compatibilidad de BPM y tonalidad." : style === "recent" ? "Prioriza las canciones con mejor encaje con el ranking y apoyo DJ; no uses fechas del catálogo para descartar canciones." : "Prioriza los éxitos mejor posicionados y con mayor apoyo DJ.",
+      referenceTracks: referenceTracks.slice(0, 200),
+      vipCatalog: tracks.map(t => ({ id: t.id, title: t.title, artist: t.artist, remixer: t.remixer, genre: t.genre, bpm: t.bpm, key: t.key, camelot: t.camelot, popularity: t.popularity }))
     };
     const aiRes = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
@@ -56,7 +82,7 @@ exports.handler = async event => {
         temperature: 0.2,
         response_format: { type: "json_object" },
         messages: [
-          { role: "system", content: 'Eres curador musical para DJs. Si se indica un año, selecciona únicamente canciones cuya fecha del catálogo corresponda a ese año. Responde solo JSON: {"playlist":[{"id":"ID exacto del catálogo","reason":"motivo breve"}]}. Solo puedes elegir IDs presentes en vipCatalog; nunca inventes canciones ni IDs. Respeta el género y no repitas canciones.' },
+          { role: "system", content: 'Eres curador musical profesional para DJs. Compara la referencia musical del año con el catálogo VIP completo que recibes (sin filtrar por año de lanzamiento del remix). Selecciona únicamente canciones del catálogo que correspondan a los éxitos de referencia, usando título y artista para identificar coincidencias. Prioriza el ranking y el apoyo de DJs cuando estén disponibles. Respeta el género seleccionado y no repitas canciones. Si el año es futuro, presenta la selección como proyección, no como datos confirmados. Responde solo JSON: {"playlist":[{"id":"ID exacto del catálogo","reason":"motivo breve"}]}. Solo puedes elegir IDs presentes en vipCatalog; nunca inventes canciones ni IDs.' },
           { role: "user", content: JSON.stringify(prompt) }
         ]
       })
@@ -66,13 +92,7 @@ exports.handler = async event => {
     const parsed = JSON.parse(result.choices?.[0]?.message?.content || "{}");
     const allowed = new Set(tracks.map(t => String(t.id)));
     const playlist = (Array.isArray(parsed.playlist) ? parsed.playlist : []).filter(x => allowed.has(String(x.id))).filter((x, i, a) => a.findIndex(y => String(y.id) === String(x.id)) === i).slice(0, count).map(x => ({ id: String(x.id), reason: String(x.reason || "Selección VIP AI").slice(0, 160) }));
-    const missing = chart.filter(hit => !tracks.some(t => {
-      const titleA = String(hit.title || "").toLowerCase().replace(/[^a-z0-9 ]/g, "").split(/\\s+/).filter(Boolean);
-      const titleB = String(t.title || "").toLowerCase().replace(/[^a-z0-9 ]/g, "").split(/\\s+/).filter(Boolean);
-      const common = titleA.filter(w => titleB.includes(w)).length;
-      return titleA.length && titleB.length && common / Math.max(titleA.length, titleB.length) >= 0.65;
-    })).slice(0, 20);
-    return json(200, { playlist, missing, chartSource: "Deezer Global Top Tracks" });
+    return json(200, { playlist, referenceTracks, chartSource, year, forecast: Number(year) > new Date().getFullYear() });
   } catch (error) {
     return json(502, { error: String(error.message || "No se pudo generar la playlist.").slice(0, 300) });
   }
