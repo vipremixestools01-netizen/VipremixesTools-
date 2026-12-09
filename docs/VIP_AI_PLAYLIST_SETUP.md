@@ -8,7 +8,11 @@ La función `netlify/functions/ai-playlist.js` necesita estas variables en el si
 - `APISH_API_KEY`: clave privada de API.SH para consultar los charts de DJ de 1001Tracklists cuando se selecciona un año.
 - `OPENAI_MODEL` (opcional): modelo compatible con Chat Completions. Por defecto: `gpt-4o-mini`.
 
-## Configuración
+## Archivo de entorno
+
+El repositorio incluye `.env.example` con los nombres de todas las variables necesarias. Para desarrollo local, copia ese archivo como `.env` y completa los valores reales. `.env` está excluido de Git mediante `.gitignore`; nunca subas claves reales al repositorio.
+
+## Configuración en Netlify
 
 1. Abre el sitio de VIP Remixes Tools en Netlify.
 2. Entra en **Site configuration → Environment variables**.
