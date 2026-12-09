@@ -4538,7 +4538,11 @@ async function djAIGenerate(){
  status.textContent='Consultando el Top mundial y comparándolo con tus remixes…';results.classList.add('hidden');
  try{
   const session=await requireSession();
-  const tracks=allRemixes.filter(t=>!isVideoTrack(t)).map(t=>({id:String(t.id),title:String(t.title||''),artist:String(t.artist||''),remixer:String(t.remixer||''),genre:String(t.genre||''),bpm:Number(t.bpm)||null,key:String(t.musicalKey||''),camelot:String(t.camelotKey||''),popularity:Number(t.popularity)||0,releaseDate:String(t.releaseDate||''),date:String(t.date||''),popStatus:String(t.popStatus||'')}));
+  const normalizeAI=v=>String(v||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\\s+/g,' ').trim();
+  let aiPool=allRemixes.filter(t=>!isVideoTrack(t)&&t.id&&t.title&&(!genre||normalizeAI(t.genre)===normalizeAI(genre)));
+  const aiDate=t=>String(t.releaseDate||t.date||'');
+  aiPool.sort((a,b)=>style==='recent'?aiDate(b).localeCompare(aiDate(a)):style==='bpm'?Number(Boolean(b.bpm&&b.camelotKey))-Number(Boolean(a.bpm&&a.camelotKey))||((Number(b.popularity)||0)-(Number(a.popularity)||0)):((Number(b.popularity)||0)-(Number(a.popularity)||0))||aiDate(b).localeCompare(aiDate(a)));
+  const tracks=aiPool.slice(0,250).map(t=>({id:String(t.id),title:String(t.title||''),artist:String(t.artist||''),remixer:String(t.remixer||''),genre:String(t.genre||''),bpm:Number(t.bpm)||null,key:String(t.musicalKey||''),camelot:String(t.camelotKey||''),popularity:Number(t.popularity)||0,releaseDate:String(t.releaseDate||''),date:String(t.date||'')}));
   const response=await fetch('/.netlify/functions/ai-playlist',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({genre,count,style,tracks})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||('Error '+response.status));
