@@ -4569,8 +4569,6 @@ async function djAIGenerate(){
 
   const chosen=new Map(djAISelection.map(x=>[x.id,x.reason]));
   document.getElementById('djAITrackResults').innerHTML=djAITracks.map((t,i)=>'<label class="flex items-start gap-2 rounded-lg border border-white/10 bg-white/5 p-2.5 text-xs"><input type="checkbox" class="dj-ai-track mt-0.5 accent-indigo-400" value="'+escapeHtml(String(t.id))+'" checked><span class="min-w-0 flex-1"><span class="block font-bold text-white">'+(i+1)+'. '+escapeHtml(t.title)+'</span><span class="block text-[10px] text-slate-300 mt-0.5">'+escapeHtml(t.artist||t.remixer||'Artista no indicado')+' · '+escapeHtml(t.genre||'Sin género')+(t.bpm?' · '+escapeHtml(t.bpm)+' BPM':'')+(t.camelotKey?' · '+escapeHtml(t.camelotKey):'')+'</span><span class="block text-[10px] text-indigo-200 mt-1">'+escapeHtml(chosen.get(String(t.id))||'')+'</span></span></label>').join('');
-  const normWords=v=>normalizeAI(v).split(' ').filter(Boolean);
-  const overlap=(a,b)=>{const aa=normWords(a),bb=normWords(b);if(!aa.length||!bb.length)return 0;const set=new Set(bb);return aa.filter(w=>set.has(w)).length/Math.max(aa.length,bb.length);};
   const missing=referenceTracks.filter(hit=>!allRemixes.some(t=>{
    if(isVideoTrack(t))return false;
    const titleScore=overlap(hit.title,t.title),artistScore=overlap(hit.artist,t.artist||t.remixer);
