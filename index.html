@@ -4541,11 +4541,26 @@ async function djAIGenerate(){
  try{
   const session=await requireSession();
   const normalizeAI=v=>String(v||'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
-  let aiPool=allRemixes.filter(t=>!isVideoTrack(t)&&t.id&&t.title&&(!genre||normalizeAI(t.genre)===normalizeAI(genre)));
-  const aiDate=t=>String(t.releaseDate||t.date||'');
-  aiPool.sort((a,b)=>style==='recent'?aiDate(b).localeCompare(aiDate(a)):style==='bpm'?Number(Boolean(b.bpm&&b.camelotKey))-Number(Boolean(a.bpm&&a.camelotKey))||((Number(b.popularity)||0)-(Number(a.popularity)||0)):((Number(b.popularity)||0)-(Number(a.popularity)||0))||aiDate(b).localeCompare(aiDate(a)));
-  const tracks=aiPool.slice(0,250).map(t=>({id:String(t.id),title:String(t.title||''),artist:String(t.artist||''),remixer:String(t.remixer||''),genre:String(t.genre||''),bpm:Number(t.bpm)||null,key:String(t.musicalKey||''),camelot:String(t.camelotKey||''),popularity:Number(t.popularity)||0,releaseDate:String(t.releaseDate||''),date:String(t.date||'')}));
-  const response=await fetch('/.netlify/functions/ai-playlist',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({genre,count,style,year,tracks})});
+  const words=v=>normalizeAI(v).split(' ').filter(Boolean);
+  const overlap=(a,b)=>{const aa=words(a),bb=words(b);if(!aa.length||!bb.length)return 0;const set=new Set(bb);return aa.filter(w=>set.has(w)).length/Math.max(aa.length,bb.length);};
+  const refResponse=await fetch('/.netlify/functions/ai-playlist',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({mode:'reference',genre,year})});
+  const refData=await refResponse.json().catch(()=>({}));
+  if(!refResponse.ok)throw new Error(refData.error||('Error '+refResponse.status));
+  const referenceTracks=Array.isArray(refData.referenceTracks)?refData.referenceTracks:[];
+  const aiPool=allRemixes.filter(t=>!isVideoTrack(t)&&t.id&&t.title&&(!genre||normalizeAI(t.genre)===normalizeAI(genre)));
+  const candidates=aiPool.map(t=>{
+   let bestRank=Infinity,bestScore=0;
+   referenceTracks.forEach(hit=>{
+    const titleScore=overlap(hit.title,t.title),artistScore=overlap(hit.artist,t.artist||t.remixer);
+    if(titleScore>=0.72&&(artistScore>=0.45||!hit.artist||!t.artist&&!t.remixer||titleScore>=0.9)){
+     const rank=Number(hit.rank)||9999,score=titleScore+artistScore*0.25;
+     if(rank<bestRank||(rank===bestRank&&score>bestScore)){bestRank=rank;bestScore=score;}
+    }
+   });
+   return bestRank<Infinity?{t,rank:bestRank,score:bestScore}:null;
+  }).filter(Boolean).sort((a,b)=>a.rank-b.rank||b.score-a.score||(Number(b.t.popularity)||0)-(Number(a.t.popularity)||0));
+  const tracks=candidates.slice(0,250).map(({t})=>({id:String(t.id),title:String(t.title||''),artist:String(t.artist||''),remixer:String(t.remixer||''),genre:String(t.genre||''),bpm:Number(t.bpm)||null,key:String(t.musicalKey||''),camelot:String(t.camelotKey||''),popularity:Number(t.popularity)||0}));
+  const response=await fetch('/.netlify/functions/ai-playlist',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({mode:'generate',genre,count,style,year,tracks,referenceTracks,chartSource:refData.chartSource})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||('Error '+response.status));
   const byId=new Map(allRemixes.map(t=>[String(t.id),t]));
@@ -4554,7 +4569,6 @@ async function djAIGenerate(){
 
   const chosen=new Map(djAISelection.map(x=>[x.id,x.reason]));
   document.getElementById('djAITrackResults').innerHTML=djAITracks.map((t,i)=>'<label class="flex items-start gap-2 rounded-lg border border-white/10 bg-white/5 p-2.5 text-xs"><input type="checkbox" class="dj-ai-track mt-0.5 accent-indigo-400" value="'+escapeHtml(String(t.id))+'" checked><span class="min-w-0 flex-1"><span class="block font-bold text-white">'+(i+1)+'. '+escapeHtml(t.title)+'</span><span class="block text-[10px] text-slate-300 mt-0.5">'+escapeHtml(t.artist||t.remixer||'Artista no indicado')+' · '+escapeHtml(t.genre||'Sin género')+(t.bpm?' · '+escapeHtml(t.bpm)+' BPM':'')+(t.camelotKey?' · '+escapeHtml(t.camelotKey):'')+'</span><span class="block text-[10px] text-indigo-200 mt-1">'+escapeHtml(chosen.get(String(t.id))||'')+'</span></span></label>').join('');
-  const referenceTracks=Array.isArray(data.referenceTracks)?data.referenceTracks:[];
   const normWords=v=>normalizeAI(v).split(' ').filter(Boolean);
   const overlap=(a,b)=>{const aa=normWords(a),bb=normWords(b);if(!aa.length||!bb.length)return 0;const set=new Set(bb);return aa.filter(w=>set.has(w)).length/Math.max(aa.length,bb.length);};
   const missing=referenceTracks.filter(hit=>!allRemixes.some(t=>{
@@ -4565,7 +4579,7 @@ async function djAIGenerate(){
   const wrap=document.getElementById('djAIMissingWrap');
   wrap.classList.toggle('hidden',!missing.length);
   document.getElementById('djAIMissing').innerHTML=missing.slice(0,30).map(x=>'<div class="rounded-md bg-white/5 px-2 py-1.5">'+escapeHtml(x.title||'')+' <span class="text-slate-400">— '+escapeHtml(x.artist||'')+'</span>'+(x.unique_dj_support?'<span class="text-indigo-200"> · '+escapeHtml(x.unique_dj_support)+' DJs</span>':'')+'</div>').join('');
-  const sourceLabel=data.chartSource==='1001Tracklists DJ Annual Chart'?'ranking anual de apoyo DJ de 1001Tracklists':data.chartSource==='1001Tracklists Trending Chart'?'tendencias actuales usadas como proyección para 2027':data.chartSource||'Top global de Deezer';
+  const sourceName=data.chartSource||refData.chartSource; const sourceLabel=sourceName==='1001Tracklists DJ Annual Chart'?'ranking anual de apoyo DJ de 1001Tracklists':sourceName==='1001Tracklists Trending Chart'?'tendencias actuales usadas como proyección para 2027':sourceName||'Top global de Deezer';
   document.getElementById('djAIResultSummary').textContent=djAITracks.length+' canciones encontradas en VIP · '+(year?'Referencia '+year:'Top global')+' · '+sourceLabel+'. '+missing.length+' éxitos de referencia no encontrados. Revisa y desmarca las que no quieras.';
   results.classList.remove('hidden');status.textContent=djAITracks.length?'Playlist preparada. Selecciona las canciones y agrégalas a una playlist existente.':'No encontré remixes coincidentes en tu catálogo. Revisa la lista de éxitos que te faltan.';
  }catch(e){console.error('VIP AI Playlist',e);status.textContent='No se pudo generar la playlist: '+(e.message||e);}
