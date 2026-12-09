@@ -4076,7 +4076,7 @@ function showDJStudioView(){
  document.getElementById('adminDashboardView').classList.add('hidden');
             document.getElementById('djStudioView').classList.add('hidden'); try { document.getElementById('updatesView').classList.add('hidden'); } catch (_) {}
  document.getElementById('djStudioView').classList.remove('hidden');
- djPopulateSelectors(); djBatchInit(); djLoadPlaylists(); djShowTab(djTab==='batch'&&!isAdmin?'playlists':djTab); djBatchTargetChange();
+ djPopulateSelectors(); djAIInit(); djBatchInit(); djLoadPlaylists(); djShowTab(djTab==='batch'&&!isAdmin?'playlists':djTab); djBatchTargetChange();
 }
 function djPopulateSelectors(){
  const opts='<option value="">Selecciona un remix pendiente…</option>'+allRemixes.filter(t=>!isVideoTrack(t)&&!t.musicalKey).map(t=>`<option value="${escapeHtml(t.id)}">${escapeHtml(t.title)}${t.bpm?' · '+escapeHtml(t.bpm)+' BPM':''}</option>`).join('');
