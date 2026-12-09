@@ -23,7 +23,7 @@ La función `netlify/functions/ai-playlist.js` necesita estas variables en el si
 - Con un año entre 2014 y 2026, consulta el chart anual de 1001Tracklists. El ranking anual utiliza el apoyo de DJs distintos (`unique_dj_support`) como señal de popularidad en sets.
 - 2027 todavía es futuro al momento de esta implementación: se usan las tendencias actuales como proyección, no como un ranking anual confirmado.
 - El año seleccionado se aplica a la investigación musical, nunca a la fecha de los remixes. La IA compara las referencias con los remixes disponibles en el catálogo, sin descartar un remix por su fecha de subida o lanzamiento.
-- La lista de éxitos que faltan se compara en el navegador contra todo el catálogo de audio cargado, no solo contra los candidatos enviados a la IA.
+- El navegador compara todos los remixes de audio cargados contra el chart para localizar coincidencias. Para evitar el error HTTP 413, envía a la IA como máximo 250 remixes que ya coinciden con esos éxitos; no se limita por fecha del catálogo.
 
 El navegador permite revisar la selección y agregar canciones a una playlist existente mediante las tablas `playlists` y `playlist_tracks`.
 
