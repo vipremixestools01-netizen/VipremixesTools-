@@ -885,6 +885,20 @@
                         <p id="djPopSummary" class="text-xs font-semibold text-slate-700 mt-3" role="status"></p>
                         <p id="djPopNotice" class="text-xs text-slate-500 mt-1">Las canciones que Deezer no encuentra por artista y nombre no entran al Top. «Actualizar popularidad» vuelve a consultar todo el catálogo.</p>
                     </div>
+                    <div id="djOldschoolAnalyzeCard" class="hidden bg-white border border-brand-border rounded-2xl p-5 shadow-sm">
+                        <div class="flex flex-wrap items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <h3 class="font-extrabold text-lg"><i class="fa-solid fa-compact-disc mr-2 text-brand-crimson"></i>Analizador OLDSCHOOL</h3>
+                                <p class="text-xs text-slate-500 mt-1">Compara online cada canción por artista y título usando Deezer. Clasifica como OLDSCHOOL los lanzamientos entre 1995 y 2014, sin cambiar el género ni los demás tipos de remix.</p>
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                <button id="djOldschoolAnalyzeBtn" type="button" onclick="djAnalyzeOldschoolCatalog()" class="bg-brand-crimson text-white rounded-lg px-4 py-2.5 text-xs font-bold"><i class="fa-solid fa-magnifying-glass mr-1"></i>Analizar todos los géneros</button>
+                                <button id="djOldschoolStopBtn" type="button" onclick="djOldschoolStop=true" class="hidden bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-lg px-4 py-2.5 text-xs font-bold">Detener</button>
+                            </div>
+                        </div>
+                        <p id="djOldschoolSummary" class="text-xs font-semibold text-slate-700 mt-3" role="status">Listo para comparar todo el catálogo.</p>
+                        <p id="djOldschoolNotice" class="text-xs text-slate-500 mt-1">Los resultados se guardan en Tipo de remix como OLDSCHOOL. Las canciones sin coincidencia online no se clasifican.</p>
+                    </div>
                     <div id="djVersionAnalyzeCard" class="hidden bg-white border border-brand-border rounded-2xl p-5 shadow-sm">
                         <div class="flex flex-wrap items-start justify-between gap-3">
                             <div class="min-w-0">
@@ -1641,7 +1655,7 @@
             renderNavFilterMenu('ratingFilterMenu','Clean / Dirty',[{value:'ALL',label:'Todos'},{value:'Clean',label:'Clean',count:n.Clean},{value:'Dirty',label:'Dirty',count:n.Dirty}],currentRatingFilter,'filterByRating');
         }
         function filterByRating(v) { currentRatingFilter = v; renderTracksTable(); }
-        const REMIX_TYPES = ['Intro Verse & Outro', 'Intro Chorus & Outro', 'Intro Outro', 'Intro Outro Break', 'Intro Break', 'Starter Acapella', 'Acapella', 'Transición', 'Mashup'];
+        const REMIX_TYPES = ['Intro Verse & Outro', 'Intro Chorus & Outro', 'Intro Outro', 'Intro Outro Break', 'Intro Break', 'Starter Acapella', 'Acapella', 'Transición', 'Mashup', 'OLDSCHOOL'];
         function trackTypes(track) {
             if (track._types) return track._types;
             const found = new Set(detectCatalogVersion([track.title, track.path].filter(Boolean).join(' ')));
@@ -4115,9 +4129,12 @@ async function djAnalyzeCatalogVersions(){
    const info=parseTrackInfo(track);
    if(info.version){
     detected++;
-    track.catalogVersion=info.version;
-    for(const label of info.version.split(' · '))counts[label]=(counts[label]||0)+1;
-    updates.push({id:track.id,version:info.version});
+    const versionLabels=info.version.split(' · ');
+    if(trackTypes(track).includes('OLDSCHOOL')&&!versionLabels.includes('OLDSCHOOL'))versionLabels.push('OLDSCHOOL');
+    const savedVersion=versionLabels.join(' · ');
+    track.catalogVersion=savedVersion;
+    for(const label of versionLabels)counts[label]=(counts[label]||0)+1;
+    updates.push({id:track.id,version:savedVersion});
    }else missing++;
    track._info=null;
    track._searchText=normalizeText([track.title,track.artist,track.genre,track.bpm?track.bpm+' bpm':'',track.musicalKey,track.camelotKey,info.rating,info.remixer,info.version].join(' '));
@@ -4162,6 +4179,7 @@ async function djAnalyzeCatalogVersions(){
 function djAnalyzeRefreshUI(){
  const popCard=document.getElementById('djPopCard');if(popCard){popCard.classList.toggle('hidden',!isAdmin);if(isAdmin)djPopRefreshSummary();}
  const versionCard=document.getElementById('djVersionAnalyzeCard');if(versionCard)versionCard.classList.toggle('hidden',!isAdmin);
+ const oldschoolCard=document.getElementById('djOldschoolAnalyzeCard');if(oldschoolCard)oldschoolCard.classList.toggle('hidden',!isAdmin);
  const card=document.getElementById('djAnalyzeCard');if(!card)return;
  card.classList.toggle('hidden',!isAdmin);if(!isAdmin)return;
  const total=allRemixes.length,withKey=allRemixes.filter(t=>t.musicalKey).length,pct=total?Math.round(withKey/total*100):0;
@@ -4506,6 +4524,79 @@ async function djCreatePlaylist(){
 }
 // ===== LOTES POR GÉNERO / TONALIDAD / BPM =====
 let djTab='batch';
+
+// ===== ANALIZADOR OLDSCHOOL: lanzamientos 1995-2014 vía Deezer =====
+let djOldschoolRunning=false,djOldschoolStop=false;
+async function djAnalyzeOldschoolCatalog(){
+ if(!isAdmin){alert('Solo el administrador puede analizar OLDSCHOOL.');return;}
+ if(djOldschoolRunning)return;
+ const list=allRemixes.filter(t=>!isVideoTrack(t));
+ if(!list.length){const s=document.getElementById('djOldschoolSummary');if(s)s.textContent='No hay canciones de audio en el catálogo.';return;}
+ if(!confirm(`Se compararán online ${list.length} canciones de todos los géneros por artista y título. Se marcarán OLDSCHOOL solo los lanzamientos entre 1995 y 2014. ¿Continuar?`))return;
+ const btn=document.getElementById('djOldschoolAnalyzeBtn'),stop=document.getElementById('djOldschoolStopBtn'),sum=document.getElementById('djOldschoolSummary'),notice=document.getElementById('djOldschoolNotice');
+ const say=v=>{if(sum)sum.textContent=v;};
+ djOldschoolRunning=true;djOldschoolStop=false;
+ if(btn){btn.disabled=true;btn.innerHTML='<i class="fa-solid fa-spinner fa-spin mr-1"></i>Consultando…';}
+ if(stop){stop.classList.remove('hidden');stop.disabled=false;stop.textContent='Detener';}
+ let done=0,matched=0,added=0,already=0,outside=0,notFound=0,retry=0,failed=0,firstError='';
+ const groups=new Map();
+ try{
+  const session=await requireSession();
+  for(let i=0;i<list.length&&!djOldschoolStop;i+=10){
+   const chunk=list.slice(i,i+10);
+   const items=chunk.map(t=>{const info=parseTrackInfo(t);return{id:t.id,artist:info.artist||t.artist||'',song:info.song||t.title||''};});
+   let results=[];
+   try{
+    const response=await fetch('/.netlify/functions/popularity',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({items})});
+    const payload=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(payload.error||('Error '+response.status));
+    results=Array.isArray(payload.results)?payload.results:[];
+   }catch(e){failed+=chunk.length;done+=chunk.length;firstError=firstError||e.message||String(e);say(`${done}/${list.length} revisadas · error consultando Deezer`);if(/Sesión|404|401/.test(firstError))break;continue;}
+   const byId=new Map(results.map(x=>[x.id,x]));
+   for(const t of chunk){
+    const x=byId.get(t.id);
+    if(!x||x.status==='retry'){retry++;continue;}
+    if(x.status!=='ok'||!x.release_date){notFound++;continue;}
+    const year=Number(String(x.release_date).slice(0,4));
+    if(!Number.isInteger(year)){notFound++;continue;}
+    matched++;
+    const labels=String(t.catalogVersion||'').split(/\s*[·|,]\s*/).map(v=>v.trim()).filter(Boolean);
+    const oldschoolIndex=labels.findIndex(v=>v.toUpperCase()==='OLDSCHOOL');
+    if(year>=1995&&year<=2014){
+     if(oldschoolIndex>=0)already++;else{labels.push('OLDSCHOOL');added++;}
+    }else{outside++;if(oldschoolIndex>=0)labels.splice(oldschoolIndex,1);}
+    const version=labels.join(' · ');
+    const key=JSON.stringify({version,release_date:x.release_date});
+    if(!groups.has(key))groups.set(key,{version,release_date:x.release_date,ids:[]});
+    groups.get(key).ids.push(t.id);
+    t.releaseDate=x.release_date;t.popMatched=x.matched||t.popMatched||'';t.popStatus='ok';
+    t.catalogVersion=version;t._types=null;
+   }
+   done+=chunk.length;
+   say(`${done}/${list.length} comparadas · ${added+already} OLDSCHOOL (${added} nuevas) · ${notFound} sin coincidencia · ${retry} por reintentar`);
+  }
+  let saved=0;
+  for(const group of groups.values()){
+   for(let i=0;i<group.ids.length;i+=100){
+    const ids=group.ids.slice(i,i+100);
+    const {error}=await sb.from('tracks').update({version:group.version,release_date:group.release_date}).in('id',ids);
+    if(error)throw error;
+    saved+=ids.length;
+   }
+  }
+  renderTracksTable();renderPortalsSidebar();
+  say(`${djOldschoolStop?'Análisis detenido':'Análisis terminado'}: ${added} canciones nuevas clasificadas OLDSCHOOL · ${already} ya estaban clasificadas · ${outside} fuera del rango · ${notFound} sin coincidencia · ${retry} por reintentar · ${failed} con error · ${saved} guardadas.`);
+  if(notice)notice.textContent='Rango aplicado: 1995–2014. OLDSCHOOL aparece en Tipo de remix y se conserva el género original. Las canciones no encontradas no se marcaron.';
+ }catch(e){
+  firstError=e.message||String(e);say('No se pudo completar el análisis: '+firstError);
+  if(notice)notice.textContent='Revisa la conexión con Deezer y los permisos de actualización de la tabla tracks. Las canciones guardadas antes del error permanecen clasificadas.';
+  console.error('djAnalyzeOldschoolCatalog:',e);
+ }finally{
+  djOldschoolRunning=false;
+  if(btn){btn.disabled=false;btn.innerHTML='<i class="fa-solid fa-rotate mr-1"></i>Volver a analizar';}
+  if(stop)stop.classList.add('hidden');
+ }
+}
 
 // ===== TOP 50: ANÁLISIS DE POPULARIDAD (Deezer vía Netlify popularity.js) =====
 const DJ_POP_SQL="alter table tracks add column if not exists popularity integer, add column if not exists release_date date, add column if not exists deezer_id bigint, add column if not exists pop_matched text, add column if not exists pop_status text;";
