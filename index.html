@@ -970,20 +970,28 @@
                     </div>
                 </div>
 <div id="djTab-playlists" class="hidden grid grid-cols-1 xl:grid-cols-2 gap-5 items-start">
-                                        <div class="bg-white border border-brand-border rounded-2xl p-5 shadow-sm">
+                    <div class="bg-white border border-brand-border rounded-2xl p-5 shadow-sm">
                         <h3 class="font-extrabold text-lg mb-1">Mis playlists</h3>
                         <p class="text-xs text-slate-500 mb-4">Crea y administra tus playlists desde aquí.</p>
                         <div class="flex gap-2"><input id="djPlaylistName" maxlength="100" placeholder="Nombre de la playlist" class="min-w-0 flex-1 border border-brand-border rounded-lg px-3 py-2 text-sm"><button onclick="djCreatePlaylist()" class="bg-brand-crimson text-white rounded-lg px-4 py-2 text-xs font-bold">Crear</button></div>
                         <div id="djPlaylistResults" class="mt-4 space-y-2 text-xs text-slate-600"><p>Cargando playlists…</p></div>
                     </div>
                     <div class="bg-white border border-brand-border rounded-2xl p-5 shadow-sm">
-                        <h3 class="font-extrabold text-lg mb-1">Remixes compatibles</h3>
-                        <p class="text-xs text-slate-500 mb-4">Busca canciones de cualquier género que mezclen bien con una tonalidad y agrégalas a una playlist.</p>
-                        <label for="djPlaylistSelect" class="block text-xs font-semibold mb-1">Agregar a la playlist</label>
+                        <h3 class="font-extrabold text-lg mb-1">Camelot · Playlist armónica</h3>
+                        <p class="text-xs text-slate-500 mb-4">Elige varios géneros y artistas, selecciona la canción inicial y ordenaremos los remixes usando el KEY guardado en el catálogo.</p>
+                        <label for="djPlaylistSelect" class="block text-xs font-semibold mb-1">Guardar en playlist</label>
                         <select id="djPlaylistSelect" class="w-full border border-brand-border rounded-lg p-2.5 text-sm mb-3"></select>
-                        <label for="djCompatibleKey" class="block text-xs font-semibold mb-1">Tonalidad de referencia</label>
-                        <div class="flex gap-2"><select id="djCompatibleKey" class="min-w-0 flex-1 border border-brand-border rounded-lg p-2.5 text-sm"></select><button onclick="djFindCompatible()" class="bg-slate-100 hover:bg-slate-200 rounded-lg px-4 py-2 text-xs font-bold">Buscar</button></div>
-                        <div id="djCompatibleResults" class="mt-3 space-y-2 text-xs text-slate-600 max-h-96 overflow-y-auto"></div>
+                        <label class="block text-xs font-semibold mb-2">1. Géneros <span class="font-normal text-slate-400">(puedes elegir varios)</span></label>
+                        <div id="djCamelotGenres" class="flex flex-wrap gap-2 mb-3"><span class="text-xs text-slate-400">Cargando géneros del catálogo…</span></div>
+                        <label for="djCamelotArtistSearch" class="block text-xs font-semibold mb-1">2. Artistas <span id="djCamelotArtistCount" class="font-normal text-slate-400"></span></label>
+                        <input id="djCamelotArtistSearch" oninput="djCamelotRenderArtists()" placeholder="Buscar entre todos los artistas del catálogo…" class="w-full border border-brand-border rounded-lg px-3 py-2 text-sm mb-2">
+                        <div id="djCamelotArtists" class="max-h-36 overflow-y-auto border border-brand-border rounded-lg p-2 space-y-1 mb-3"><span class="text-xs text-slate-400">Los artistas aparecerán desde el catálogo.</span></div>
+                        <label for="djCamelotSongSearch" class="block text-xs font-semibold mb-1">3. Canción inicial</label>
+                        <input id="djCamelotSongSearch" oninput="djCamelotRenderSongs()" placeholder="Buscar canción por título o artista…" class="w-full border border-brand-border rounded-lg px-3 py-2 text-sm mb-2">
+                        <div id="djCamelotStartSelected" class="text-xs text-slate-500 mb-2">Todavía no has elegido la canción inicial.</div>
+                        <div id="djCamelotSongs" class="max-h-40 overflow-y-auto space-y-1 border border-brand-border rounded-lg p-2 text-xs"><span class="text-slate-400">Selecciona géneros para ver las canciones.</span></div>
+                        <button type="button" onclick="djCamelotBuildPlaylist()" class="w-full mt-3 bg-brand-crimson text-white rounded-lg px-4 py-2.5 text-sm font-bold">Crear playlist armónica</button>
+                        <p id="djCamelotStatus" class="text-xs text-slate-500 mt-2" role="status">La organización solo incluirá canciones con KEY/Camelot disponible.</p>
                     </div>
                 </div>
 
@@ -4077,6 +4085,7 @@ function djPopulateSelectors(){
  ['djKeyTrack'].forEach(id=>{const el=document.getElementById(id);if(el){const old=el.value;el.innerHTML=opts;if(old)el.value=old;}});
  const key=document.getElementById('djKeyValue'); if(key)key.innerHTML='<option value="">Selecciona tonalidad…</option>'+DJ_KEYS.map(k=>`<option value="${k}">${k}</option>`).join('');
  const compatible=document.getElementById('djCompatibleKey'); if(compatible&&!compatible.options.length)compatible.innerHTML='<option value="">Elige una tonalidad de referencia…</option>'+DJ_KEYS.map(k=>`<option value="${k}">${k} · ${DJ_CAMELOT[k]}</option>`).join('');
+ djCamelotRenderFilters();
  const bt=document.getElementById('djTabBtn-batch');if(bt)bt.classList.toggle('hidden',!isAdmin);
  const kt=document.getElementById('djTabBtn-keys');if(kt)kt.classList.toggle('hidden',!isAdmin);
  const gt=document.getElementById('djTabBtn-genres');if(gt)gt.classList.toggle('hidden',!isAdmin);const dt=document.getElementById('djTabBtn-delete');if(dt)dt.classList.toggle('hidden',!isAdmin);djAnalyzeRefreshUI();const pc=document.getElementById('djPendingCount');if(pc){const n=allRemixes.filter(t=>!t.musicalKey).length;pc.textContent=n?`${n} canciones sin tonalidad`:'Todo el catálogo tiene tonalidad';}
@@ -4096,6 +4105,94 @@ async function djSaveKey(){
    document.getElementById('djKeyNotice').textContent=`Guardado: ${key} (${camelot}).`;
  }catch(e){alert('No se pudo guardar la tonalidad: '+e.message);}finally{btn.disabled=false;}
 }
+
+// ===== CAM ELOT PLAYLIST BUILDER: filtros dinámicos desde TODO el catálogo =====
+let djCamelotSelectedGenres = new Set();
+let djCamelotSelectedArtists = new Set();
+let djCamelotStartTrackId = '';
+function djCamelotArtistNames(track){
+ const raw=String(track&&track.artist||'').trim();
+ if(!raw||/anthonymejia/i.test(raw))return [];
+ return [...new Set(raw.split(/\\s+(?:feat\\.?|ft\\.?)\\s+|\\s*&\\s*|\\s+x\\s+|[,;|]+/i).map(v=>v.trim()).filter(Boolean))];
+}
+function djCamelotCatalogGenres(){
+ const out=new Map();
+ for(const t of allRemixes){if(isVideoTrack(t))continue;String(t.genre||'').split(/[,;|/]+/).map(v=>v.trim()).filter(Boolean).forEach(v=>{const k=normalizeText(v);if(k&&!out.has(k))out.set(k,v);});}
+ return [...out.values()].sort((a,b)=>a.localeCompare(b,'es'));
+}
+function djCamelotCatalogArtists(){
+ const out=new Map();
+ for(const t of allRemixes){if(isVideoTrack(t))continue;for(const name of djCamelotArtistNames(t)){const k=normalizeText(name);if(k&&!out.has(k))out.set(k,name);}}
+ return [...out.values()].sort((a,b)=>a.localeCompare(b,'es'));
+}
+function djCamelotRenderFilters(){
+ const genres=djCamelotCatalogGenres(),artists=djCamelotCatalogArtists();
+ djCamelotSelectedGenres=new Set([...djCamelotSelectedGenres].filter(v=>genres.some(g=>normalizeText(g)===v)));
+ djCamelotSelectedArtists=new Set([...djCamelotSelectedArtists].filter(v=>artists.some(a=>normalizeText(a)===v)));
+ const gb=document.getElementById('djCamelotGenres');
+ if(gb)gb.innerHTML=genres.length?genres.map(g=>{const k=normalizeText(g),checked=djCamelotSelectedGenres.has(k);return '<label class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs cursor-pointer '+(checked?'border-brand-crimson bg-red-50 text-brand-crimson':'border-brand-border text-slate-600')+'"><input type="checkbox" class="accent-red-600" '+(checked?'checked':'')+' onchange="djCamelotToggleGenre(this.dataset.value,this.checked)" data-value="'+escapeHtml(k)+'"><span>'+escapeHtml(g)+'</span></label>';}).join(''):'<span class="text-xs text-slate-400">No hay géneros en el catálogo.</span>';
+ const count=document.getElementById('djCamelotArtistCount');if(count)count.textContent='('+artists.length+' artistas disponibles)';
+ djCamelotRenderArtists();djCamelotRenderSongs();
+}
+function djCamelotToggleGenre(value,checked){if(checked)djCamelotSelectedGenres.add(value);else djCamelotSelectedGenres.delete(value);djCamelotStartTrackId='';djCamelotRenderFilters();}
+function djCamelotToggleArtist(value,checked){if(checked)djCamelotSelectedArtists.add(value);else djCamelotSelectedArtists.delete(value);djCamelotStartTrackId='';djCamelotRenderSongs();}
+function djCamelotFilteredTracks(){
+ if(!djCamelotSelectedGenres.size)return [];
+ return allRemixes.filter(t=>!isVideoTrack(t)&&t.camelotKey&&/^([1-9]|1[0-2])[AB]$/i.test(String(t.camelotKey))&&
+  [...djCamelotSelectedGenres].some(g=>genreMatchesTrack(t,g))&&
+  (!djCamelotSelectedArtists.size||djCamelotArtistNames(t).some(a=>djCamelotSelectedArtists.has(normalizeText(a)))));
+}
+function djCamelotRenderArtists(){
+ const box=document.getElementById('djCamelotArtists');if(!box)return;
+ const q=normalizeText(document.getElementById('djCamelotArtistSearch')?.value||''),artists=djCamelotCatalogArtists().filter(a=>!q||normalizeText(a).includes(q));
+ box.innerHTML=artists.length?artists.map(a=>{const k=normalizeText(a),checked=djCamelotSelectedArtists.has(k);return '<label class="flex items-center gap-2 rounded px-1.5 py-1 hover:bg-slate-50 text-xs"><input type="checkbox" class="accent-red-600" '+(checked?'checked':'')+' onchange="djCamelotToggleArtist(this.dataset.value,this.checked)" data-value="'+escapeHtml(k)+'"><span>'+escapeHtml(a)+'</span></label>';}).join(''):'<span class="text-xs text-slate-400">No se encontraron artistas.</span>';
+}
+function djCamelotRenderSongs(){
+ const box=document.getElementById('djCamelotSongs');if(!box)return;
+ const tracks=djCamelotFilteredTracks(),q=normalizeText(document.getElementById('djCamelotSongSearch')?.value||'');
+ const filtered=tracks.filter(t=>!q||normalizeText([t.title,t.artist,t.genre].join(' ')).includes(q)).sort((a,b)=>a.title.localeCompare(b.title,'es'));
+ const selected=allRemixes.find(t=>t.id===djCamelotStartTrackId);
+ const selectedBox=document.getElementById('djCamelotStartSelected');
+ if(selectedBox)selectedBox.textContent=selected?'Canción inicial: '+selected.title+' · '+(selected.artist||'Artista no indicado')+' · '+selected.camelotKey:'Todavía no has elegido la canción inicial.';
+ if(!djCamelotSelectedGenres.size){box.innerHTML='<span class="text-slate-400">Primero selecciona uno o varios géneros.</span>';return;}
+ if(!filtered.length){box.innerHTML='<span class="text-slate-400">No hay canciones con KEY/Camelot para estos filtros.</span>';return;}
+ box.innerHTML=filtered.slice(0,100).map(t=>'<button type="button" data-id="'+escapeHtml(t.id)+'" onclick="djCamelotChooseStart(this.dataset.id)" class="w-full text-left flex items-center justify-between gap-2 rounded-lg px-2 py-2 hover:bg-slate-50 '+(t.id===djCamelotStartTrackId?'bg-red-50 border border-red-200':'border border-transparent')+'"><span class="min-w-0"><span class="block font-semibold truncate">'+escapeHtml(t.title)+'</span><span class="block text-slate-500 truncate">'+escapeHtml(t.artist||'Artista no indicado')+' · '+escapeHtml(t.genre||'Sin género')+'</span></span><span class="shrink-0 rounded-md bg-slate-100 px-2 py-1 font-bold">'+escapeHtml(t.camelotKey)+'</span></button>').join('')+(filtered.length>100?'<p class="text-slate-400 px-2 py-1">Mostrando 100 de '+filtered.length+'. Usa el buscador para afinar.</p>':'');
+}
+function djCamelotChooseStart(id){djCamelotStartTrackId=id;djCamelotRenderSongs();}
+async function djCamelotBuildPlaylist(){
+ const status=document.getElementById('djCamelotStatus'),playlistId=document.getElementById('djPlaylistSelect')?.value;
+ if(!djCamelotSelectedGenres.size){if(status)status.textContent='Selecciona al menos un género.';return;}
+ if(!djCamelotStartTrackId){if(status)status.textContent='Selecciona primero la canción inicial.';return;}
+ if(!playlistId){if(status)status.textContent='Crea una playlist en el panel Mis playlists y selecciónala aquí.';return;}
+ const candidates=djCamelotFilteredTracks(),start=candidates.find(t=>t.id===djCamelotStartTrackId);
+ if(!start){if(status)status.textContent='La canción inicial ya no coincide con los filtros seleccionados. Elígela otra vez.';return;}
+ const ordered=[start],remaining=candidates.filter(t=>t.id!==start.id);let current=start;
+ while(remaining.length){
+  const compatible=remaining.filter(t=>djCamelotCompatible(current.camelotKey,t.camelotKey));
+  if(!compatible.length)break;
+  compatible.sort((a,b)=>{
+   const sameA=String(a.camelotKey).toUpperCase()===String(current.camelotKey).toUpperCase()?0:1;
+   const sameB=String(b.camelotKey).toUpperCase()===String(current.camelotKey).toUpperCase()?0:1;
+   return sameA-sameB||String(a.camelotKey).localeCompare(String(b.camelotKey))||a.title.localeCompare(b.title,'es');
+  });
+  current=compatible[0];ordered.push(current);remaining.splice(remaining.indexOf(current),1);
+ }
+ const button=document.querySelector('#djTab-playlists button[onclick="djCamelotBuildPlaylist()"]');if(button){button.disabled=true;button.textContent='Organizando…';}
+ try{
+  const {data:existing,error:readError}=await sb.from('playlist_tracks').select('track_id,position').eq('playlist_id',playlistId).order('position',{ascending:false}).limit(1000);
+  if(readError)throw readError;
+  const existingIds=new Set((existing||[]).map(r=>r.track_id)),toAdd=ordered.filter(t=>!existingIds.has(t.id));
+  let position=existing&&existing.length?Number(existing[0].position)+1:0;
+  for(let i=0;i<toAdd.length;i+=100){
+   const rows=toAdd.slice(i,i+100).map((t,j)=>({playlist_id:playlistId,track_id:t.id,position:position+i+j}));
+   const {error}=await sb.from('playlist_tracks').insert(rows);if(error)throw error;
+  }
+  if(status)status.textContent='Listo: '+ordered.length+' canciones ordenadas por Camelot; '+toAdd.length+' agregadas y '+(ordered.length-toAdd.length)+' ya estaban en la playlist. '+remaining.length+' canciones filtradas quedaron fuera porque no conectaban armónicamente.';
+  await djLoadPlaylists();
+ }catch(e){console.error('djCamelotBuildPlaylist',e);if(status)status.textContent='No se pudo guardar la playlist: '+(e.message||e);}
+ finally{if(button){button.disabled=false;button.textContent='Crear playlist armónica';}}
+}
+
 function djCamelotCompatible(a,b){
  const parse=v=>{const m=String(v||'').match(/^(\d{1,2})([AB])$/);return m?{n:Number(m[1]),mode:m[2]}:null;};
  const x=parse(a),y=parse(b);if(!x||!y)return false;
