@@ -4118,7 +4118,20 @@ function djCamelotArtistNames(track){
 }
 function djCamelotWheelPoint(cx,cy,r,a){const rad=(a-90)*Math.PI/180;return{x:cx+r*Math.cos(rad),y:cy+r*Math.sin(rad)};}
 function djCamelotWheelArc(cx,cy,r1,r2,start,end){const a=djCamelotWheelPoint(cx,cy,r2,start),b=djCamelotWheelPoint(cx,cy,r2,end),c=djCamelotWheelPoint(cx,cy,r1,end),d=djCamelotWheelPoint(cx,cy,r1,start);return 'M '+a.x.toFixed(2)+' '+a.y.toFixed(2)+' A '+r2+' '+r2+' 0 0 1 '+b.x.toFixed(2)+' '+b.y.toFixed(2)+' L '+c.x.toFixed(2)+' '+c.y.toFixed(2)+' A '+r1+' '+r1+' 0 0 0 '+d.x.toFixed(2)+' '+d.y.toFixed(2)+' Z';}
-function djCamelotRenderWheel(){const box=document.getElementById('djCamelotWheel');if(!box)return;const cx=180,cy=180,outer=166,inner=91,step=15;let pieces='';for(let i=0;i<24;i++){const num=(i%12)+1,mode=i<12?'A':'B',key=num+mode,start=i*step-7.5,end=start+step,selected=djCamelotWheelKey===key,fill=selected?'#f43f5e':(mode==='A'?'#38bdf8':'#f59e0b'),mid=(start+end)/2,p=djCamelotWheelPoint(cx,cy,(outer+inner)/2,mid);pieces+='<g role="button" tabindex="0" aria-label="Seleccionar '+key+'" onclick="djCamelotChooseWheelKey(\''+key+'\')"><path d="'+djCamelotWheelArc(cx,cy,inner,outer,start,end)+'" fill="'+fill+'" fill-opacity="'+(selected?'1':'.78')+'" stroke="#0f172a" stroke-width="2" class="cursor-pointer"/><text x="'+p.x.toFixed(2)+'" y="'+(p.y+4).toFixed(2)+'" text-anchor="middle" font-size="11" font-weight="800" fill="#111827" pointer-events="none">'+key+'</text></g>';}box.innerHTML='<svg viewBox="0 0 360 360" aria-label="Rueda Camelot interactiva" class="w-full" style="max-width:360px;height:auto">'+pieces+'<circle cx="180" cy="180" r="86" fill="#111827" stroke="#475569" stroke-width="2"/><text x="180" y="172" text-anchor="middle" fill="#fff" font-size="15" font-weight="900">CAMELOT</text><text x="180" y="194" text-anchor="middle" fill="#cbd5e1" font-size="11">12A · 12B</text></svg>';const badge=document.getElementById('djCamelotWheelSelected');if(badge)badge.textContent=djCamelotWheelKey||'Elige 1A–12B';}
+function djCamelotRenderWheel(){
+ const box=document.getElementById('djCamelotWheel');if(!box)return;
+ const cx=180,cy=180,step=30;let pieces='';
+ const hues=['#7dd3c7','#86d98e','#b2d96b','#e2d36b','#efa27d','#ed8796','#e17fc0','#c184df','#a18be8','#829be8','#7bc9e8','#72d7d1'];
+ for(let i=0;i<12;i++){
+  const n=i+1,start=i*step-15,end=start+step,mid=(start+end)/2;
+  for(const mode of ['B','A']){
+   const key=n+mode,selected=djCamelotWheelKey===key,outer=mode==='B'?166:122,inner=mode==='B'?127:83,p=djCamelotWheelPoint(cx,cy,(outer+inner)/2,mid),base=hues[i],fill=selected?'#f43f5e':(mode==='A'?base+'bb':base);
+   pieces+='<g role="button" tabindex="0" aria-label="Seleccionar '+key+'" onclick="djCamelotChooseWheelKey(\\''+key+'\\')" onkeydown="if(event.key===\\'Enter\\'||event.key===\\' \\'){event.preventDefault();djCamelotChooseWheelKey(\\''+key+'\\')}"><path d="'+djCamelotWheelArc(cx,cy,inner,outer,start,end)+'" fill="'+fill+'" stroke="#0f172a" stroke-width="2"/><text x="'+p.x.toFixed(2)+'" y="'+(p.y+4).toFixed(2)+'" text-anchor="middle" font-size="12" font-weight="900" fill="#111827" pointer-events="none">'+key+'</text></g>';
+  }
+ }
+ box.innerHTML='<svg viewBox="0 0 360 360" aria-label="Rueda Camelot interactiva de dos anillos" class="w-full" style="max-width:360px;height:auto">'+pieces+'<circle cx="180" cy="180" r="78" fill="#111827" stroke="#475569" stroke-width="2"/><text x="180" y="172" text-anchor="middle" fill="#fff" font-size="15" font-weight="900">CAMELOT</text><text x="180" y="194" text-anchor="middle" fill="#cbd5e1" font-size="11">MENOR · MAYOR</text></svg>';
+ const badge=document.getElementById('djCamelotWheelSelected');if(badge)badge.textContent=djCamelotWheelKey||'Elige 1A–12B';
+}
 function djCamelotChooseWheelKey(key){djCamelotWheelKey=key;djCamelotStartTrackId='';const search=document.getElementById('djCamelotSongSearch');if(search)search.value='';djCamelotRenderWheel();djCamelotRenderSongs();const status=document.getElementById('djCamelotStatus');if(status)status.textContent='Filtro Camelot activo: '+key+'. Elige una canción inicial de esa tonalidad.';}
 function djCamelotCatalogGenres(){
  const out=new Map();
