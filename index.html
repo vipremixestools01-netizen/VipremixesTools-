@@ -5377,6 +5377,7 @@ function downloadCurrent() {
  const FIRST_BYTES = 600 * 1024; // primer trozo que se decodifica para mostrar la onda sin esperar la descarga completa
  // Onda provisional (mientras se analiza): sale desde el primer segundo y se reemplaza por la real
  function phAmp(c) { const r = Math.abs(Math.sin(c * 12.9898) * 43758.5453); return 0.22 + 0.5 * (r - Math.floor(r)); }
+ const fallbackPalette = [[255,54,72],[70,235,100],[70,130,255],[150,90,255]];
  function draw() {
   const dur = audioPlayer.duration || (data ? data.dur : 0), cur = smoothCur();
   const [W1, H1] = fit(ov), g1 = ov.getContext('2d');
@@ -5391,7 +5392,6 @@ function downloadCurrent() {
     const real = data && c < data.cols;
     const h = Math.max(1, (real ? data.amp[c] : phAmp(c)) * (H1 - stripH - 2));
     g1.globalAlpha = real ? (c < curCol ? 0.45 : 1) : (c < curCol ? 0.25 : 0.5);
-    const fallbackPalette = [[255,54,72],[70,235,100],[70,130,255],[150,90,255]];
     const fc = fallbackPalette[Math.abs(Math.floor(c / 5)) % fallbackPalette.length], fv = 0.72 + 0.28 * Math.abs(Math.sin(c * 0.173));
     g1.fillStyle = real ? `rgb(${data.rgb[c * 3]},${data.rgb[c * 3 + 1]},${data.rgb[c * 3 + 2]})` : `rgb(${Math.round(fc[0]*fv)},${Math.round(fc[1]*fv)},${Math.round(fc[2]*fv)})`;
     g1.fillRect(x, mid - h / 2, w, h);
