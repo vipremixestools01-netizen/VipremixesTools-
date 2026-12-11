@@ -59,6 +59,28 @@ exports.handler = async event => {
       const body = JSON.parse(event.body || '{}');
       const media = String(body.media || 'audio').toLowerCase() === 'video' ? 'video' : 'audio';
       const store = await catalogStore();
+      if (body.action === 'publish-chunk') {
+        const year = Number(body.year), uploadId = String(body.uploadId || ''), index = Number(body.index), items = body.items;
+        if (!Number.isInteger(year) || year < 2014 || year > 2026 || !/^[a-zA-Z0-9_-]{8,80}$/.test(uploadId) || !Number.isInteger(index) || index < 0 || !Array.isArray(items) || items.length > 500) return reply(400, { error: 'Bloque de publicación inválido.' });
+        const root = '/vipremixestools.com/' + (media === 'video' ? 'Video' : 'Audio') + '/' + year;
+        for (const item of items) if (!item || typeof item.path !== 'string' || !item.path.toLowerCase().startsWith(root.toLowerCase() + '/')) return reply(400, { error: 'Ruta fuera del año autorizado.' });
+        await store.setJSON(media + ':' + year + ':stage:' + uploadId + ':' + index, { items });
+        return reply(200, { ok: true, index, count: items.length });
+      }
+      if (body.action === 'publish-finalize') {
+        const year = Number(body.year), uploadId = String(body.uploadId || ''), count = Number(body.count), chunks = Number(body.chunks);
+        if (!Number.isInteger(year) || year < 2014 || year > 2026 || !/^[a-zA-Z0-9_-]{8,80}$/.test(uploadId) || !Number.isInteger(count) || count < 0 || !Number.isInteger(chunks) || chunks < 0 || chunks > 300) return reply(400, { error: 'Finalización inválida.' });
+        const staged = await Promise.all(Array.from({ length: chunks }, (_, i) => store.get(media + ':' + year + ':stage:' + uploadId + ':' + i, { type: 'json', consistency: 'strong' })));
+        if (staged.some(x => !x || !Array.isArray(x.items)) || staged.reduce((n, x) => n + x.items.length, 0) !== count) return reply(409, { error: 'Faltan bloques; no se publicó el año.' });
+        const updatedAt = new Date().toISOString(), canonicalChunks = Math.ceil(count / CHUNK_SIZE);
+        const all = staged.flatMap(x => x.items);
+        for (let i = 0; i < canonicalChunks; i++) await store.setJSON(media + ':' + year + ':chunk:' + i, { items: all.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE), updatedAt });
+        const previous = await store.get(media + ':' + year + ':meta', { type: 'json', consistency: 'strong' });
+        for (let i = canonicalChunks; i < (previous && Number(previous.chunks) || 0); i++) await store.delete(media + ':' + year + ':chunk:' + i);
+        await store.setJSON(media + ':' + year + ':meta', { chunks: canonicalChunks, count, updatedAt });
+        for (let i = 0; i < chunks; i++) await store.delete(media + ':' + year + ':stage:' + uploadId + ':' + i);
+        return reply(200, { ok: true, media, year, count, chunks: canonicalChunks });
+      }
       if (body.action === 'publish-ready') {
         await store.setJSON(media + ':ready', { ready: true, updatedAt: new Date().toISOString() });
         return reply(200, { ok: true, media, ready: true });
