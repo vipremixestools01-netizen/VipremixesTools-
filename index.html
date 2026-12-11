@@ -2973,7 +2973,13 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (!configured) { alert('Falta configurar Supabase: abre index.html y pega tu URL y tu anon key al inicio del último <script>.'); return; }
     await loadSession();
     // Los usuarios normales trabajan solo con Dropbox: no cargar miles de filas VIP de Supabase en segundo plano.
-    if (isAdmin) await loadTracks();
+    if (isAdmin) {
+        await loadTracks();
+        // Inicializa/publica la copia compartida desde la caché local del administrador.
+        // Así los visitantes no reciben el catálogo vacío en la primera visita.
+        try { await loadDropboxCatalog(false); }
+        catch (e) { console.warn('No se pudo inicializar el catálogo compartido:', e); }
+    }
     if (cameFromConfirm && currentUser) {
         goToCatalog();
         history.replaceState(null, '', location.pathname);
