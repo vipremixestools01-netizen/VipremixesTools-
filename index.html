@@ -2736,7 +2736,7 @@ async function connectDropboxOAuth(){
 async function loadDropboxCatalog(force=false) {
  if(dropboxLoading)return dropboxLoading; if(dropboxLoaded&&!force)return dropboxRemixes;
  dropboxLoading=(async()=>{
-  const status=document.getElementById('dropboxCatalogStatus'); if(status)status.textContent='Conectando con Dropbox…';
+  const status=document.getElementById('dropboxCatalogStatus'); if(status){status.classList.remove('hidden');status.textContent='Conectando con Dropbox…';}
   try {
    const headers={}; try{const {data:{session}}=await sb.auth.getSession();if(session)headers.Authorization='Bearer '+session.access_token;}catch(_){}
    const folders=[''];let folderIndex=0,allItems=[],pages=0;
@@ -2772,7 +2772,7 @@ async function loadDropboxCatalog(force=false) {
 }
 function catalogSourceTracks(){return currentCatalogSource==='dropbox'?dropboxRemixes:allRemixes;}
 async function switchCatalogSource(source){
- currentCatalogSource=source==='dropbox'?'dropbox':'supabase';currentPortalFilter='ALL';currentGenreFilter='ALL';currentMonthFilter='ALL';currentRatingFilter='ALL';currentTypeFilter='ALL';searchQuery='';topOnly=false;newOnly=false;
+ currentCatalogSource=source==='dropbox'?'dropbox':'supabase';const dbxStatus=document.getElementById('dropboxCatalogStatus');if(dbxStatus&&currentCatalogSource==='dropbox'){dbxStatus.classList.remove('hidden');dbxStatus.textContent='Preparando conexión con Dropbox…';}currentPortalFilter='ALL';currentGenreFilter='ALL';currentMonthFilter='ALL';currentRatingFilter='ALL';currentTypeFilter='ALL';searchQuery='';topOnly=false;newOnly=false;
  const q=document.getElementById('searchInput');if(q)q.value='';const s=document.getElementById('catalogSourceSelect');if(s)s.value=currentCatalogSource;
  if(currentCatalogSource==='dropbox'){try{await loadDropboxCatalog();}catch(_){}}
  renderMonthFilter();renderRatingFilter();renderTypeFilter();renderPortalsSidebar();renderTracksTable();updateSummaryCounts();
