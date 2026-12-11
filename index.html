@@ -2739,7 +2739,7 @@ async function loadDropboxCatalog(force=false) {
   const status=document.getElementById('dropboxCatalogStatus'); if(status){status.classList.remove('hidden');status.textContent='Conectando con Dropbox…';}
   try {
    const headers={}; try{const {data:{session}}=await sb.auth.getSession();if(session)headers.Authorization='Bearer '+session.access_token;}catch(_){}
-   const folders=[''];let folderIndex=0,allItems=[],pages=0;
+   const folders=['/vipremixestools.com/Audio'];let folderIndex=0,allItems=[],pages=0;
    while(folderIndex<folders.length){
     const folder=folders[folderIndex++];let cursor='';
     do {
