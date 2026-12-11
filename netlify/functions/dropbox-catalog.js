@@ -42,9 +42,9 @@ const VIDEO = new Set(['mp4','mov','m4v','webm','avi','mkv']);
 exports.handler = async event => {
   if (!['GET','POST'].includes(event.httpMethod)) return reply(405, { error: 'Método no permitido.' });
   try {
-    if (!(await member(event))) return reply(403, { error: 'Necesitas una membresía activa.' });
     const body = event.httpMethod === 'POST' ? JSON.parse(event.body || '{}') : {};
     const action = event.queryStringParameters?.action || body.action || 'list';
+    if (action === 'link' && !(await member(event))) return reply(403, { error: 'Necesitas una membresía activa.' });
     const token = await accessToken();
     if (action === 'link') {
       const path = String(body.path || '');
@@ -60,9 +60,18 @@ exports.handler = async event => {
       entries = entries.concat(result.entries || []);
       if (entries.length > 50000) break;
     }
+    const monthNames = { january:1, jan:1, febrero:2, february:2, feb:2, marzo:3, march:3, mar:3, abril:4, april:4, apr:4, mayo:5, may:5, junio:6, june:6, jun:6, julio:7, july:7, jul:7, agosto:8, august:8, aug:8, septiembre:9, setiembre:9, september:9, sep:9, octubre:10, october:10, oct:10, noviembre:11, november:11, nov:11, diciembre:12, december:12, dec:12 };
     const items = entries.filter(x => x['.tag'] === 'file').map(x => {
-      const ext = extOf(x.name);
-      return { id: x.id, path: x.path_lower, name: x.name, label: x.name.replace(/\.[^.]+$/, ''), ext, size: x.size || 0, modified: x.server_modified || '', genre: ((x.path_display || '').split('/').filter(Boolean).find(part => !/^(20\d{2}|0?[1-9]|1[0-2]|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$/i.test(part)) || 'Dropbox'), year: ((x.path_display || '').match(/(?:^|\/)(20\d{2})(?:\/|$)/) || [])[1] || '', video: VIDEO.has(ext) };
+      const ext = extOf(x.name), parts = String(x.path_display || x.path_lower || '').split('/').filter(Boolean);
+      const yi = parts.findIndex(p => /^20\\d{2}$/.test(p));
+      const year = yi >= 0 ? parts[yi] : '';
+      let month = 0;
+      if (yi >= 0 && parts[yi + 1]) {
+        const mp = parts[yi + 1].toLowerCase();
+        month = /^(0?[1-9]|1[0-2])$/.test(mp) ? Number(mp) : (monthNames[mp] || 0);
+      }
+      const genrePart = parts.find((p, i) => i !== yi && !(yi >= 0 && i === yi + 1 && month) && !/^20\\d{2}$/.test(p));
+      return { id: x.id, path: x.path_lower, name: x.name, label: x.name.replace(/\\.[^.]+$/, ''), ext, size: x.size || 0, modified: x.server_modified || '', genre: genrePart || 'Dropbox', year, month, video: VIDEO.has(ext) };
     }).filter(x => x.ext && ['mp3','wav','m4a','aac','flac','ogg','mp4','mov','m4v','webm','avi','mkv'].includes(x.ext));
     return reply(200, { total: items.length, items });
   } catch (e) {
