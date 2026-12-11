@@ -1,6 +1,5 @@
 // Scheduled Dropbox catalog synchronization.
 // Runs hourly on Netlify. Visitors read the shared snapshots; they never scan Dropbox.
-const { getStore } = require('@netlify/blobs');
 
 const YEARS = Array.from({ length: 13 }, (_, i) => 2014 + i);
 const ROOTS = {
@@ -77,7 +76,7 @@ async function listAllFiles(root, token) {
 }
 
 function monthFromFolder(value) {
-  const raw = String(value || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+  const raw = String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\\u036f]/g, '');
   const numeric = raw.match(/(?:^|[^0-9])(0?[1-9]|1[0-2])(?:[^0-9]|$)/);
   if (numeric) return Number(numeric[1]);
   for (const [name, number] of Object.entries(MONTHS)) {
@@ -91,7 +90,7 @@ function normalizeFile(file, media) {
   const ext = (name.split('.').pop() || '').toLowerCase();
   if (!(media === 'video' ? VIDEO_EXT : AUDIO_EXT).has(ext)) return null;
   const parts = String(file.path_display || file.path_lower || '').split('/').filter(Boolean);
-  const yearIndex = parts.findIndex(part => /^20\\d{2}$/.test(part));
+  const yearIndex = parts.findIndex(part => /^20\d{2}$/.test(part));
   if (yearIndex < 0) return null;
   const year = Number(parts[yearIndex]);
   if (!YEARS.includes(year)) return null;
@@ -100,7 +99,7 @@ function normalizeFile(file, media) {
   const genre = folderParts.find(part => !monthFromFolder(part)) || (media === 'video' ? 'Video' : 'Audio');
   return {
     id: file.id, path: file.path_lower || file.path_display, name,
-    label: name.replace(/\\.[^.]+$/, ''), ext, size: file.size || 0,
+    label: name.replace(/\.[^.]+$/, ''), ext, size: file.size || 0,
     modified: file.server_modified || '', genre, year: String(year), month,
     video: media === 'video'
   };
@@ -131,6 +130,7 @@ exports.handler = async () => {
   const startedAt = Date.now();
   try {
     const token = await getAccessToken();
+    const { getStore } = await import('@netlify/blobs');
     const store = getStore({ name: 'vipremixestools-dropbox-catalog', consistency: 'strong' });
     const audio = await syncMedia('audio', token, store);
     const video = await syncMedia('video', token, store);
