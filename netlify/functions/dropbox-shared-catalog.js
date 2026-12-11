@@ -38,8 +38,9 @@ exports.handler = async event => {
       const year = Number(q.year);
       if (!Number.isInteger(year) || year < 2014 || year > 2026) return reply(400, { error: 'Año inválido.' });
       const store = await catalogStore();
+      // No bloquees años ya publicados si la sincronización global aún no terminó.
+      // Así los usuarios pueden ver el catálogo disponible mientras se completan otros años.
       const ready = await store.get(media + ':ready', { type: 'json', consistency: 'strong' });
-      if (!ready || ready.ready !== true) return reply(200, { media, year, items: null, ready: false });
       const meta = await store.get(media + ':' + year + ':meta', { type: 'json', consistency: 'strong' });
       if (meta && Number.isInteger(meta.chunks)) {
         const parts = await Promise.all(Array.from({ length: meta.chunks }, (_, i) =>
@@ -48,10 +49,10 @@ exports.handler = async event => {
         if (parts.some(part => !part || !Array.isArray(part.items))) {
           return reply(200, { media, year, items: null, ready: false });
         }
-        return reply(200, { media, year, items: parts.flatMap(part => part.items), ready: true, updatedAt: meta.updatedAt || null });
+        return reply(200, { media, year, items: parts.flatMap(part => part.items), ready: !!(ready && ready.ready), updatedAt: meta.updatedAt || null });
       }
       const saved = await store.get(media + ':' + year, { type: 'json', consistency: 'strong' });
-      return reply(200, { media, year, items: saved && Array.isArray(saved.items) ? saved.items : null, ready: true, updatedAt: saved && saved.updatedAt || null });
+      return reply(200, { media, year, items: saved && Array.isArray(saved.items) ? saved.items : null, ready: !!(ready && ready.ready) || !!(saved && Array.isArray(saved.items)), updatedAt: saved && saved.updatedAt || null });
     }
     if (event.httpMethod === 'POST') {
       if (!(await isAdmin(event))) return reply(403, { error: 'Solo el administrador puede actualizar el catálogo compartido.' });
