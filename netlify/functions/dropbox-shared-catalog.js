@@ -11,7 +11,7 @@ const reply = (statusCode, body) => ({
 async function isAdmin(event) {
   const headers = event.headers || {};
   const auth = headers.authorization || headers.Authorization || '';
-  if (!/^Bearer\\s+\\S+/i.test(auth)) return false;
+  if (!/^Bearer\s+\S+/i.test(auth)) return false;
   const h = { apikey: SUPABASE_KEY, Authorization: auth };
   const ur = await fetch(SUPABASE_URL + '/auth/v1/user', { headers: h });
   if (!ur.ok) return false;
