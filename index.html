@@ -5359,7 +5359,7 @@ function downloadCurrent() {
   const dur = audioPlayer.duration || (data ? data.dur : 0), cur = smoothCur();
   const [W1, H1] = fit(ov), g1 = ov.getContext('2d');
   g1.clearRect(0, 0, W1, H1);
-  if (data || status === 'loading') {
+  if (data || status === 'loading' || status === 'fallback') {
    const stripH = Math.max(2, Math.round(3 * dpr)), mid = (H1 - stripH) / 2, cx = Math.round(W1 / 2);
    const pxCol = W1 / (VIS_SEC * PPS), curCol = cur * PPS;
    const maxCol = dur ? Math.floor(dur * PPS) : Infinity;
@@ -5396,7 +5396,7 @@ function downloadCurrent() {
   const cached = wfCache.get(id);
   if (cached) { data = cached; status = 'ok'; draw(); return; }
   status = 'loading'; draw();
-  if (!t || (t.fileSize && t.fileSize > MAX_BYTES)) { status = 'na'; draw(); return; }
+  if (!t || (t.fileSize && t.fileSize > MAX_BYTES)) { status = 'fallback'; draw(); return; }
   try {
    const src = audioPlayer.currentSrc || audioPlayer.src; if (!src) throw new Error('sin fuente');
    const r = await fetch(src); if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -5430,7 +5430,7 @@ function downloadCurrent() {
    data = analyze(buf); status = 'ok';
    wfCache.set(id, data);
    if (wfCache.size > 25) wfCache.delete(wfCache.keys().next().value);
-  } catch (e) { if (my !== token) return; console.warn('Onda:', e); status = data ? 'ok' : 'err'; }
+  } catch (e) { if (my !== token) return; console.warn('Onda:', e); status = data ? 'ok' : 'fallback'; }
   draw();
  }
 
