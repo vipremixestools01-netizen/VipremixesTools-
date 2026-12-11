@@ -2787,8 +2787,17 @@ async function loadDropboxCatalog(force=false) {
    };
    const sharedPut=async(year,items)=>{
     if(!isAdmin || !headers.Authorization)return false;
-    try{const r=await fetch('/.netlify/functions/dropbox-shared-catalog',{method:'POST',headers:{'Content-Type':'application/json',Authorization:headers.Authorization},body:JSON.stringify({media,year,items})});return r.ok;}
-    catch(e){console.warn('No se pudo publicar caché compartida '+year,e);return false;}
+    const uploadId='pub_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);
+    const send=async(payload)=>{
+     const r=await fetch('/.netlify/functions/dropbox-shared-catalog',{method:'POST',headers:{'Content-Type':'application/json',Authorization:headers.Authorization},body:JSON.stringify({media,year,...payload})});
+     const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Netlify respondió '+r.status));return j;
+    };
+    try{
+     const batchSize=500,chunks=Math.ceil(items.length/batchSize);
+     for(let i=0;i<chunks;i++)await send({action:'publish-chunk',uploadId,index:i,items:items.slice(i*batchSize,(i+1)*batchSize)});
+     await send({action:'publish-finalize',uploadId,count:items.length,chunks});
+     return true;
+    }catch(e){console.error('No se pudo publicar el catálogo compartido '+year,e);if(status&&isAdmin)status.textContent='Catálogo local cargado, pero no se pudo compartir el año '+year+': '+e.message;return false;}
    };
    const sharedReady=async()=>{
     if(!isAdmin || !headers.Authorization)return false;
