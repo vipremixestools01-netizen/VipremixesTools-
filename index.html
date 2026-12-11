@@ -1641,7 +1641,7 @@
             const menu = document.getElementById('monthFilterMenu');
             if (!select || !menu) return;
             const modePool = allRemixes.filter(r => currentMode === 'video' ? isVideoTrack(r) : !isVideoTrack(r));
-            const years = [...new Set([...modePool.map(trackYear).filter(Boolean), String(new Date().getFullYear())])].sort((a,b) => Number(b)-Number(a));
+            const years = Array.from({ length: 14 }, (_, i) => String(2014 + i)).reverse(); // Rango fijo solicitado: 2014–2027
             const countYear = year => modePool.filter(r => trackYear(r) === year).length;
             const countMonth = (year, month) => modePool.filter(r => trackYear(r) === year && trackMonth(r) === month).length;
             const countNoMonth = year => modePool.filter(r => trackYear(r) === year && !trackMonth(r)).length;
