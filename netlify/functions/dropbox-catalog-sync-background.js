@@ -130,7 +130,7 @@ function authorized(event) {
   const expected = (process.env.DROPBOX_REFRESH_TOKEN || '').trim();
   const headers = event.headers || {};
   const auth = headers.authorization || headers.Authorization || '';
-  const supplied = auth.replace(/^Bearer\\s+/i, '').trim();
+  const supplied = auth.replace(/^Bearer\s+/i, '').trim();
   if (!expected || !supplied) return false;
   const a = Buffer.from(expected);
   const b = Buffer.from(supplied);
