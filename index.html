@@ -2721,6 +2721,18 @@ async function dropboxApi(body) {
  const r=await fetch('/.netlify/functions/dropbox-catalog',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify(body)});
  const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||('Dropbox respondió '+r.status)); return j;
 }
+async function connectDropboxOAuth(){
+ if(!isAdmin){alert('Solo el administrador puede reconectar Dropbox.');return;}
+ try{
+  const {data:{session}}=await sb.auth.getSession();
+  if(!session)throw new Error('Tu sesión expiró. Cierra sesión e inicia sesión como administrador.');
+  const r=await fetch('/.netlify/functions/dropbox-connect',{method:'GET',headers:{Authorization:'Bearer '+session.access_token},cache:'no-store'});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||('Dropbox respondió '+r.status));
+  if(!j.authorize_url)throw new Error('Dropbox no devolvió el enlace de autorización.');
+  window.location.assign(j.authorize_url);
+ }catch(e){alert('No se pudo iniciar la reconexión: '+e.message);}
+}
 async function loadDropboxCatalog(force=false) {
  if(dropboxLoading)return dropboxLoading; if(dropboxLoaded&&!force)return dropboxRemixes;
  dropboxLoading=(async()=>{
@@ -2735,7 +2747,21 @@ async function loadDropboxCatalog(force=false) {
    });
    dropboxLoaded=true;if(status)status.textContent=dropboxRemixes.length?dropboxRemixes.length.toLocaleString('es-DO')+' archivos encontrados en Dropbox.':'Dropbox conectado; no se encontraron archivos compatibles.';
    return dropboxRemixes;
-  }catch(e){console.error('loadDropboxCatalog:',e);if(status)status.textContent='No se pudo conectar con Dropbox: '+e.message;throw e;}finally{dropboxLoading=null;}
+  }catch(e){
+   console.error('loadDropboxCatalog:',e);
+   if(status){
+    status.textContent='No se pudo conectar con Dropbox: '+e.message;
+    if(isAdmin){
+     let btn=document.getElementById('dropboxReconnectBtn');
+     if(!btn){
+      btn=document.createElement('button');btn.id='dropboxReconnectBtn';btn.type='button';
+      btn.className='ml-2 underline font-semibold text-brand-crimson';btn.textContent='Reconectar Dropbox';
+      btn.onclick=connectDropboxOAuth;status.appendChild(btn);
+     }
+    }
+   }
+   throw e;
+  }finally{dropboxLoading=null;}
  })();return dropboxLoading;
 }
 function catalogSourceTracks(){return currentCatalogSource==='dropbox'?dropboxRemixes:allRemixes;}
