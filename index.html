@@ -727,6 +727,7 @@
                 </section>
 
                 <div id="searchBar" class="flex flex-col md:flex-row md:flex-wrap items-center gap-4 mb-6" style="scroll-margin-top:96px">
+                    <select id="catalogSourceSelect" onchange="switchCatalogSource(this.value)" aria-label="Fuente del catálogo" class="w-full md:w-auto bg-white border border-brand-border rounded-xl px-3 py-2.5 text-[13px] text-slate-700"><option value="supabase">Catálogo VIP</option><option value="dropbox">Dropbox</option></select>
                     <div class="relative flex-1 w-full md:max-w-[210px]">
                         <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 text-xs">
                             <i class="fa-solid fa-magnifying-glass"></i>
@@ -1640,7 +1641,7 @@
             const select = document.getElementById('monthSelectFilter');
             const menu = document.getElementById('monthFilterMenu');
             if (!select || !menu) return;
-            const modePool = allRemixes.filter(r => currentMode === 'video' ? isVideoTrack(r) : !isVideoTrack(r));
+            const modePool = catalogSourceTracks().filter(r => currentMode === 'video' ? isVideoTrack(r) : !isVideoTrack(r));
             const years = Array.from({ length: 14 }, (_, i) => String(2014 + i)).reverse(); // Rango fijo solicitado: 2014–2027
             const countYear = year => modePool.filter(r => trackYear(r) === year).length;
             const countMonth = (year, month) => modePool.filter(r => trackYear(r) === year && trackMonth(r) === month).length;
@@ -1677,7 +1678,7 @@
             if (!select) return;
             // Los contadores respetan la lista, el género y el mes elegidos.
             const n = { Clean: 0, Dirty: 0 };
-            allRemixes.forEach(r => {
+            catalogSourceTracks().forEach(r => {
                 if (currentMode === 'video' ? !isVideoTrack(r) : isVideoTrack(r)) return;
                 if (currentPortalFilter !== "ALL" && r.portal !== currentPortalFilter) return;
                 if (currentGenreFilter !== "ALL" && !genreMatchesTrack(r, currentGenreFilter)) return;
@@ -1705,7 +1706,7 @@
             const select = document.getElementById('typeSelectFilter');
             if (!select) return;
             const n = {}; REMIX_TYPES.forEach(t => n[t] = 0);
-            allRemixes.forEach(r => {
+            catalogSourceTracks().forEach(r => {
                 if (currentMode === 'video' ? !isVideoTrack(r) : isVideoTrack(r)) return;
                 if (currentPortalFilter !== "ALL" && r.portal !== currentPortalFilter) return;
                 if (currentGenreFilter !== "ALL" && !genreMatchesTrack(r, currentGenreFilter)) return;
@@ -1721,7 +1722,7 @@
 
 
         function updateSummaryCounts() {
-            document.getElementById('poolCountsSummary').textContent = `Todo (${allRemixes.filter(r => currentMode === 'video' ? isVideoTrack(r) : !isVideoTrack(r)).length})`;
+            document.getElementById('poolCountsSummary').textContent = `Todo (${catalogSourceTracks().filter(r => currentMode === 'video' ? isVideoTrack(r) : !isVideoTrack(r)).length})`;
             safeRun('Filtro de mes', renderMonthFilter);
             safeRun('Filtro Clean/Dirty', renderRatingFilter);
         }
@@ -1960,6 +1961,7 @@ function filterByDj(name) {
         }
 
         function renderTracksTable() {
+            if(currentCatalogSource==='dropbox'){renderDropboxTracksTable();return;}
             renderRatingFilter();
             renderTypeFilter();
             const tbody = document.getElementById('tracksTableBody');
@@ -2069,6 +2071,28 @@ function filterByDj(name) {
                 `;
             });
             tbody.innerHTML = html;
+        }
+
+        function renderDropboxTracksTable(){
+            renderRatingFilter();renderTypeFilter();const tbody=document.getElementById('tracksTableBody');if(!tbody)return;
+            const words=normalizeText(searchQuery).split(' ').filter(Boolean);
+            let rows=dropboxRemixes.filter(t=>(currentMode==='video'?isVideoTrack(t):!isVideoTrack(t))&&(currentGenreFilter==='ALL'||genreMatchesTrack(t,currentGenreFilter))&&monthFilterMatches(t,currentMonthFilter)&&(currentRatingFilter==='ALL'||parseTrackInfo(t).rating===currentRatingFilter)&&(currentTypeFilter==='ALL'||trackTypes(t).includes(currentTypeFilter))&&words.every(w=>(t._searchText||'').includes(w)));
+            if(keySortDir)rows=rows.slice().sort((a,b)=>a.title.localeCompare(b.title,'es',{numeric:true})*(keySortDir==='asc'?1:-1));
+            const pages=Math.max(1,Math.ceil(rows.length/TABLE_PAGE_SIZE));if(tablePage>pages)tablePage=pages;renderPager(rows.length,pages);rows=rows.slice((tablePage-1)*TABLE_PAGE_SIZE,tablePage*TABLE_PAGE_SIZE);
+            const status=document.getElementById('dropboxCatalogStatus');if(status)status.classList.remove('hidden');
+            if(!rows.length){tbody.innerHTML='<tr><td colspan="9" class="py-12 text-center text-slate-400"><i class="fa-brands fa-dropbox text-3xl mb-3 opacity-40"></i><p class="text-sm font-semibold">No hay canciones de Dropbox con este filtro.</p></td></tr>';return;}
+            tbody.innerHTML=rows.map(t=>{
+             const id=JSON.stringify(t.id),genre=escapeHtml(t.genre||'Dropbox'),date=t.updYear?(t.updMonth?MESES[t.updMonth-1]+' '+t.updYear:String(t.updYear)):'';
+             return '<tr class="transition group hover:bg-slate-50"><td class="py-3 pl-6 pr-2 text-sm text-slate-400 whitespace-nowrap hidden md:table-cell">'+escapeHtml(date)+'</td><td class="py-3 px-2 text-center"><button onclick="playDropboxTrack('+id+')" aria-label="Reproducir" class="w-9 h-9 rounded-full bg-brand-crimson inline-flex items-center justify-center"><i class="fa-solid fa-play text-xs"></i></button></td><td class="py-3 pl-5 pr-5 min-w-0"><div class="catalog-song-title" title="'+escapeHtml(t.title)+'">'+escapeHtml(t.title)+'</div><div class="catalog-mobile-meta md:hidden">'+escapeHtml(date)+' · '+genre+'</div></td><td class="py-3 px-2 text-center hidden md:table-cell">—</td><td class="py-3 px-3 text-sm text-slate-500 text-center hidden md:table-cell">—</td><td class="py-3 px-2 text-center hidden md:table-cell">—</td><td class="py-3 px-2 text-center hidden lg:table-cell">—</td><td class="py-3 px-2 text-center hidden md:table-cell"><span class="inline-block bg-blue-50 text-brand-crimson font-semibold px-3 py-1 rounded-full text-[12px]">'+genre+'</span></td><td class="py-3 px-3 pr-5"><div class="flex items-center justify-center"><button onclick="downloadDropboxTrack('+id+')" title="Descargar desde Dropbox" class="w-9 h-9 rounded-full text-slate-600 hover:text-brand-crimson"><i class="fa-solid '+(hasMembership()?'fa-download':'fa-lock')+' text-lg"></i></button></div></td></tr>';
+            }).join('');
+        }
+        async function playDropboxTrack(id){
+            const t=dropboxRemixes.find(x=>x.id===id);if(!t)return;if(!currentUser){openLoginModal();return;}if(!(await verifyMembershipServer())){openPaywallModal();return;}
+            try{const url=await signedUrl(t.path,3600);audioPlayer.pause();currentPlayingId=t.id;currentPlayingIndex=null;const old=audioPlayer.dataset.blobUrl;audioPlayer.dataset.blob='';audioPlayer.dataset.blobUrl='';if(old)URL.revokeObjectURL(old);audioPlayer.src=url;await audioPlayer.play();isPlaying=true;playerTrackTitle.textContent=t.title;playerTrackArtist.textContent='Dropbox · '+t.genre;updatePlayPauseUI();renderTracksTable();}catch(e){alert('No se pudo reproducir desde Dropbox: '+e.message);}
+        }
+        async function downloadDropboxTrack(id){
+            const t=dropboxRemixes.find(x=>x.id===id);if(!t)return;if(!currentUser){openLoginModal();return;}if(!(await verifyMembershipServer())){openPaywallModal();return;}
+            try{const url=await signedUrl(t.path,120,{download:t.title+'.'+t.ext});const a=document.createElement('a');a.href=url;a.download=t.title+'.'+t.ext;document.body.appendChild(a);a.click();a.remove();}catch(e){alert('No se pudo descargar desde Dropbox: '+e.message);}
         }
 
         // ===== Paginación: solo se dibujan 50 filas a la vez =====
@@ -2690,6 +2714,36 @@ function toggleFavorite(i) {
 }
 
 const TRACK_COLS = 'id,title,artist,remixer,portal,genre,bpm,created_at,storage_path,ext,file_size,musical_key,camelot_key,duration_seconds,key_analysis_status,rating,rating_status,cover_url,version,popularity,release_date,pop_status,pop_matched,update_year,update_month,update_name';
+let currentCatalogSource='supabase', dropboxRemixes=[], dropboxLoaded=false, dropboxLoading=null;
+async function dropboxApi(body) {
+ const {data:{session}}=await sb.auth.getSession(); if(!session) throw new Error('Inicia sesión para acceder a Dropbox.');
+ const r=await fetch('/.netlify/functions/dropbox-catalog',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify(body)});
+ const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||('Dropbox respondió '+r.status)); return j;
+}
+async function loadDropboxCatalog(force=false) {
+ if(dropboxLoading)return dropboxLoading; if(dropboxLoaded&&!force)return dropboxRemixes;
+ dropboxLoading=(async()=>{
+  const status=document.getElementById('dropboxCatalogStatus'); if(status)status.textContent='Conectando con Dropbox…';
+  try {
+   const headers={}; try{const {data:{session}}=await sb.auth.getSession();if(session)headers.Authorization='Bearer '+session.access_token;}catch(_){}
+   const r=await fetch('/.netlify/functions/dropbox-catalog?action=list',{headers,cache:'no-store'}),j=await r.json().catch(()=>({}));
+   if(!r.ok)throw new Error(j.error||('Dropbox respondió '+r.status));
+   dropboxRemixes=(Array.isArray(j.items)?j.items:[]).map(x=>{
+    const year=Number(x.year)||0,month=Number(x.month)||0,t={id:'dbx:'+x.id,source:'dropbox',title:x.label||x.name||'Sin título',artist:'',remixer:'',portal:'',genre:x.genre||'Dropbox',bpm:null,date:'',path:'dropbox:'+x.path,ext:(x.ext||'mp3').toLowerCase(),fileSize:Number(x.size)||0,musicalKey:'',camelotKey:'',duration:null,keyStatus:'pending',rating:'',ratingStatus:'',popularity:0,releaseDate:'',popStatus:'',popMatched:'',catalogVersion:'',updYear:year,updMonth:month,updName:'',coverUrl:DEFAULT_COVER,isVip:true,isFavorite:false,dropboxName:x.name||''};
+    t._searchText=normalizeText([t.title,t.genre,t.dropboxName,year,month?MESES[month-1]:''].join(' '));return t;
+   });
+   dropboxLoaded=true;if(status)status.textContent=dropboxRemixes.length?dropboxRemixes.length.toLocaleString('es-DO')+' archivos encontrados en Dropbox.':'Dropbox conectado; no se encontraron archivos compatibles.';
+   return dropboxRemixes;
+  }catch(e){console.error('loadDropboxCatalog:',e);if(status)status.textContent='No se pudo conectar con Dropbox: '+e.message;throw e;}finally{dropboxLoading=null;}
+ })();return dropboxLoading;
+}
+function catalogSourceTracks(){return currentCatalogSource==='dropbox'?dropboxRemixes:allRemixes;}
+async function switchCatalogSource(source){
+ currentCatalogSource=source==='dropbox'?'dropbox':'supabase';currentPortalFilter='ALL';currentGenreFilter='ALL';currentMonthFilter='ALL';currentRatingFilter='ALL';currentTypeFilter='ALL';searchQuery='';topOnly=false;newOnly=false;
+ const q=document.getElementById('searchInput');if(q)q.value='';const s=document.getElementById('catalogSourceSelect');if(s)s.value=currentCatalogSource;
+ if(currentCatalogSource==='dropbox'){try{await loadDropboxCatalog();}catch(_){}}
+ renderMonthFilter();renderRatingFilter();renderTypeFilter();renderPortalsSidebar();renderTracksTable();updateSummaryCounts();
+}
 async function fetchTrackPage(from, cols, withCount) {
     return sb.from('tracks').select(cols, withCount ? { count: 'exact' } : undefined)
         .order('created_at', { ascending: false }).order('id', { ascending: true }).range(from, from + 999);
@@ -2733,6 +2787,7 @@ async function loadTracks() {
     safeRun('Barra de géneros', renderPortalsSidebar);
     safeRun('Contadores', updateSummaryCounts);
     safeRun('Registro de DJs', () => buildDjRegistry(allRemixes));
+    if(currentCatalogSource==='dropbox'){try{await loadDropboxCatalog(true);}catch(_){}safeRun('Tabla Dropbox',renderTracksTable);}
 }
 
 async function loadSession() {
@@ -3160,6 +3215,7 @@ async function audioApi(body) {
     return j;
 }
 async function signedUrl(key, seconds, options) {
+    if(String(key||'').startsWith('dropbox:')){if(!(await verifyMembershipServer()))throw new Error('Necesitas una membresía activa para acceder a Dropbox.');const j=await dropboxApi({action:'link',path:String(key).slice(8)});return j.url;}
     if (options && options.download && !(await verifyMembershipServer())) {
         openPaywallModal();
         throw new Error('Necesitas una membresía activa para descargar.');
