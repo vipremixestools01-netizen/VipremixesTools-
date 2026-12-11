@@ -2739,17 +2739,21 @@ async function loadDropboxCatalog(force=false) {
   const status=document.getElementById('dropboxCatalogStatus'); if(status)status.textContent='Conectando con Dropbox…';
   try {
    const headers={}; try{const {data:{session}}=await sb.auth.getSession();if(session)headers.Authorization='Bearer '+session.access_token;}catch(_){}
-   let cursor='', allItems=[], pages=0;
-   do {
-    const endpoint='/.netlify/functions/dropbox-catalog?action=list'+(cursor?'&cursor='+encodeURIComponent(cursor):'');
-    const r=await fetch(endpoint,{headers,cache:'no-store'}),j=await r.json().catch(()=>({}));
-    if(!r.ok)throw new Error(j.error||('Dropbox respondió '+r.status));
-    allItems=allItems.concat(Array.isArray(j.items)?j.items:[]);
-    cursor=j.has_more&&j.cursor?j.cursor:'';
-    pages++;
-    if(status)status.textContent='Cargando música de Dropbox… '+allItems.length.toLocaleString('es-DO')+' archivos';
-    if(pages>=250)throw new Error('El catálogo supera el límite de páginas de esta carga. Intenta de nuevo.');
-   } while(cursor);
+   const folders=[''];let folderIndex=0,allItems=[],pages=0;
+   while(folderIndex<folders.length){
+    const folder=folders[folderIndex++];let cursor='';
+    do {
+     const params=cursor?'cursor='+encodeURIComponent(cursor):'path='+encodeURIComponent(folder);
+     const r=await fetch('/.netlify/functions/dropbox-catalog?action=list&'+params,{headers,cache:'no-store'}),j=await r.json().catch(()=>({}));
+     if(!r.ok)throw new Error(j.error||('Dropbox respondió '+r.status));
+     allItems=allItems.concat(Array.isArray(j.items)?j.items:[]);
+     if(Array.isArray(j.folders))for(const f of j.folders)folders.push(f);
+     cursor=j.has_more&&j.cursor?j.cursor:'';
+     pages++;
+     if(status)status.textContent='Cargando Dropbox… '+allItems.length.toLocaleString('es-DO')+' archivos; '+folderIndex+'/'+folders.length+' carpetas';
+     if(pages>=5000)throw new Error('La biblioteca es demasiado grande para cargarla completa de una vez.');
+    } while(cursor);
+   }
    dropboxRemixes=allItems.map(x=>{
     const year=Number(x.year)||0,month=Number(x.month)||0,t={id:'dbx:'+x.id,source:'dropbox',title:x.label||x.name||'Sin título',artist:'',remixer:'',portal:'',genre:x.genre||'Dropbox',bpm:null,date:'',path:'dropbox:'+x.path,ext:(x.ext||'mp3').toLowerCase(),fileSize:Number(x.size)||0,musicalKey:'',camelotKey:'',duration:null,keyStatus:'pending',rating:'',ratingStatus:'',popularity:0,releaseDate:'',popStatus:'',popMatched:'',catalogVersion:'',updYear:year,updMonth:month,updName:'',coverUrl:DEFAULT_COVER,isVip:true,isFavorite:false,dropboxName:x.name||''};
     t._searchText=normalizeText([t.title,t.genre,t.dropboxName,year,month?MESES[month-1]:''].join(' '));return t;
@@ -2760,10 +2764,7 @@ async function loadDropboxCatalog(force=false) {
    console.error('loadDropboxCatalog:',e);
    if(status){
     status.textContent='No se pudo conectar con Dropbox: '+e.message;
-    if(isAdmin){
-     let btn=document.getElementById('dropboxReconnectBtn');
-     if(!btn){btn=document.createElement('button');btn.id='dropboxReconnectBtn';btn.type='button';btn.className='ml-2 underline font-semibold text-brand-crimson';btn.textContent='Reconectar Dropbox';btn.onclick=connectDropboxOAuth;status.appendChild(btn);}
-    }
+    if(isAdmin){let btn=document.getElementById('dropboxReconnectBtn');if(!btn){btn=document.createElement('button');btn.id='dropboxReconnectBtn';btn.type='button';btn.className='ml-2 underline font-semibold text-brand-crimson';btn.textContent='Reconectar Dropbox';btn.onclick=connectDropboxOAuth;status.appendChild(btn);}}
    }
    throw e;
   }finally{dropboxLoading=null;}
