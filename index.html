@@ -1516,7 +1516,7 @@
         function renderGenreMarquee() {
             const track = document.getElementById('genreTrack'); if (!track) return;
             const video = currentMode === 'video';
-            const pool = allRemixes.filter(t => video ? isVideoTrack(t) : !isVideoTrack(t));
+            const pool = catalogSourceTracks().filter(t => video ? isVideoTrack(t) : !isVideoTrack(t));
             let items = genresList.map(g => ({ g, n: pool.filter(t => genreMatchesTrack(t, g)).length })).filter(x => x.n > 0);
             if (!items.length) items = genresList.map(g => ({ g, n: 0 }));
             const chips = items.map(x => `<button type="button" class="genre-chip" data-genre="${escapeHtml(x.g)}"><i class="fa-solid fa-music"></i>${escapeHtml(x.g)}${x.n ? ` <small>${x.n}</small>` : ''}</button>`).join('');
@@ -1536,7 +1536,7 @@
         function renderGenreNavMenu() {
             const menu = document.getElementById('genreNavMenu'); if (!menu) return;
             const video = currentMode === 'video';
-            const pool = allRemixes.filter(t => video ? isVideoTrack(t) : !isVideoTrack(t));
+            const pool = catalogSourceTracks().filter(t => video ? isVideoTrack(t) : !isVideoTrack(t));
             const isAll = !topOnly && !newOnly && currentGenreFilter === 'ALL' && currentPortalFilter === 'ALL';
             let html = `<button type="button" class="${isAll ? 'active' : ''}" onclick="closeGenreNav();showFullCatalog()"><span>${video ? 'Todos los videos' : 'Todo el Catálogo'}</span><small>${pool.length}</small></button>`;
             genresList.forEach(g => {
@@ -2184,7 +2184,7 @@ function filterByDj(name) {
         // ===== Portada y modo VIDEOS / AUDIOS =====
         function renderGenresSidebar(container) {
             const video = currentMode === 'video';
-            const vids = allRemixes.filter(t => video ? isVideoTrack(t) : !isVideoTrack(t));
+            const vids = catalogSourceTracks().filter(t => video ? isVideoTrack(t) : !isVideoTrack(t));
             const btn = (g, label, n, icon) => `<button onclick="${g === 'ALL' ? 'showFullCatalog()' : 'filterByGenreSidebar(' + JSON.stringify(g).replace(/"/g, '&quot;') + ')'}" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${(g === 'ALL' ? (!topOnly && currentGenreFilter === 'ALL') : currentGenreFilter === g) ? 'bg-brand-crimson text-white shadow-md' : 'text-slate-600 hover:bg-slate-100'}"><span class="truncate"><i class="fa-solid ${icon} mr-2"></i>${escapeHtml(label)}</span><span class="bg-black/30 px-2 py-0.5 rounded-full text-[10px] shrink-0">${n}</span></button>`;
             let html = video ? '' : `<button onclick="filterTop50()" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${topOnly ? 'bg-brand-crimson text-white shadow-md' : 'text-brand-crimson bg-blue-50 hover:bg-blue-100'}"><span class="flex items-center gap-2"><i class="fa-solid fa-fire"></i><span>Top · Más pegados</span></span><span class="bg-black/30 px-2 py-0.5 rounded-full text-[10px] shrink-0">${allRemixes.filter(isTopEligible).length}</span></button>`;
             html += btn('ALL', video ? 'Todos los videos' : 'Todo el Catálogo', vids.length, video ? 'fa-film' : 'fa-globe');
