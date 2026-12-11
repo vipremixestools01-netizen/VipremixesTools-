@@ -2722,6 +2722,11 @@ function toggleFavorite(i) {
 const TRACK_COLS = 'id,title,artist,remixer,portal,genre,bpm,created_at,storage_path,ext,file_size,musical_key,camelot_key,duration_seconds,key_analysis_status,rating,rating_status,cover_url,version,popularity,release_date,pop_status,pop_matched,update_year,update_month,update_name';
 let currentCatalogSource='supabase', dropboxAudioRemixes=[], dropboxVideoRemixes=[], dropboxAudioLoaded=false, dropboxVideoLoaded=false, dropboxAudioLoading=null, dropboxVideoLoading=null;
 function currentDropboxTracks(){return currentMode==='video'?dropboxVideoRemixes:dropboxAudioRemixes;}
+// Guarda cada año completo en IndexedDB: al refrescar, los años terminados se reutilizan.
+const DBX_CACHE_DB='vipremixestools_dropbox_cache_v1', DBX_CACHE_STORE='years';
+function dbxCacheOpen(){return new Promise((resolve,reject)=>{if(!('indexedDB' in window)){reject(new Error('Este navegador no permite guardar el progreso local.'));return;}const req=indexedDB.open(DBX_CACHE_DB,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(DBX_CACHE_STORE))req.result.createObjectStore(DBX_CACHE_STORE);};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+async function dbxCacheGet(media,year){const db=await dbxCacheOpen();return new Promise((resolve,reject)=>{const tx=db.transaction(DBX_CACHE_STORE,'readonly'),req=tx.objectStore(DBX_CACHE_STORE).get(media+':'+year);req.onsuccess=()=>{db.close();resolve(req.result||null);};req.onerror=()=>{db.close();reject(req.error);};});}
+async function dbxCachePut(media,year,items){const db=await dbxCacheOpen();return new Promise((resolve,reject)=>{const tx=db.transaction(DBX_CACHE_STORE,'readwrite');tx.objectStore(DBX_CACHE_STORE).put(items,media+':'+year);tx.oncomplete=()=>{db.close();resolve(true);};tx.onerror=()=>{db.close();reject(tx.error);};tx.onabort=()=>{db.close();reject(tx.error);};});}
 async function dropboxApi(body) {
  const {data:{session}}=await sb.auth.getSession(); if(!session) throw new Error('Inicia sesión para acceder a Dropbox.');
  const r=await fetch('/.netlify/functions/dropbox-catalog',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify(body)});
@@ -2774,17 +2779,22 @@ async function loadDropboxCatalog(force=false) {
    // Cada año se publica en el catálogo apenas termina de procesarse, sin esperar los demás.
    for(let year=2014;year<=2026;year++){
     const yearRoot=yearFolders.get(year);if(!yearRoot)continue;
-    const queue=[yearRoot];let folderIndex=0;const yearItems=[];
-    if(status)status.textContent='Cargando '+(media==='video'?'videos':'audio')+' del año '+year+'…';
-    while(folderIndex<queue.length){
-     const folder=queue[folderIndex++];let cursor='';
-     do{
-      const page=await listFolderPage(folder,cursor);
-      yearItems.push(...(Array.isArray(page.items)?page.items:[]));
-      if(Array.isArray(page.folders))for(const path of page.folders)if(path.toLowerCase().startsWith(yearRoot.toLowerCase()+'/'))queue.push(path);
-      cursor=page.has_more&&page.cursor?page.cursor:'';
-     }while(cursor);
-    }
+    let yearItems=await dbxCacheGet(media,year).catch(()=>null);
+    if(!Array.isArray(yearItems)){
+     const queue=[yearRoot];let folderIndex=0;yearItems=[];
+     if(status)status.textContent='Cargando '+(media==='video'?'videos':'audio')+' del año '+year+'…';
+     while(folderIndex<queue.length){
+      const folder=queue[folderIndex++];let cursor='';
+      do{
+       const page=await listFolderPage(folder,cursor);
+       yearItems.push(...(Array.isArray(page.items)?page.items:[]));
+       if(Array.isArray(page.folders))for(const path of page.folders)if(path.toLowerCase().startsWith(yearRoot.toLowerCase()+'/'))queue.push(path);
+       cursor=page.has_more&&page.cursor?page.cursor:'';
+      }while(cursor);
+     }
+     // Solo marca el año como terminado cuando se guardaron todos sus archivos.
+     await dbxCachePut(media,year,yearItems);
+    } else if(status) status.textContent='Restaurando año '+year+' guardado…';
     const yearTracks=toTracks(yearItems);
     if(media==='video')dropboxVideoRemixes.push(...yearTracks);else dropboxAudioRemixes.push(...yearTracks);
     totalLoaded+=yearTracks.length;
