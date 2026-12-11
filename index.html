@@ -5610,6 +5610,12 @@ function updRender() {
 function updRenderIfOpen() { const v = document.getElementById('updatesView'); if (v && !v.classList.contains('hidden')) updRender(); }
 
 function showUpdatesView() {
+    // Updates de Audio usa directamente el catálogo vinculado de Dropbox.
+    if (currentMode !== 'video') {
+        currentCatalogSource = 'dropbox';
+        const sourceSelect = document.getElementById('catalogSourceSelect');
+        if (sourceSelect) sourceSelect.value = 'dropbox';
+    }
     ['mainViewContainer', 'membershipsViewContainer', 'adminDashboardView', 'djStudioView'].forEach(id => { const el = document.getElementById(id); if (el) el.classList.add('hidden'); });
     const heading = document.getElementById('updatesHeading');
     if (heading) heading.textContent = currentMode === 'video' ? 'Updates de Video' : 'Updates de Audio';
