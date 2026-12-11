@@ -1,0 +1,72 @@
+// Shared, server-side Dropbox catalog cache. Visitors only read this manifest;
+// only the verified site administrator may publish completed year snapshots.
+const SUPABASE_URL = 'https://' + 'hcyuwwwwwdqzxjrfqcyf' + '.supabase' + '.co';
+const SUPABASE_KEY = 'sb_publishable_' + 'Y7FUvF1VdDsdbXPQpalQcA_djd2cIpU';
+const reply = (statusCode, body) => ({
+  statusCode,
+  headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=30, stale-while-revalidate=300' },
+  body: JSON.stringify(body)
+});
+
+async function isAdmin(event) {
+  const headers = event.headers || {};
+  const auth = headers.authorization || headers.Authorization || '';
+  if (!/^Bearer\s+\S+/i.test(auth)) return false;
+  const h = { apikey: SUPABASE_KEY, Authorization: auth };
+  const ur = await fetch(SUPABASE_URL + '/auth/v1/user', { headers: h });
+  if (!ur.ok) return false;
+  const user = await ur.json();
+  if (!user || !user.id) return false;
+  const pr = await fetch(SUPABASE_URL + '/rest/v1/profiles?id=eq.' + encodeURIComponent(user.id) + '&select=is_admin', { headers: h });
+  if (!pr.ok) return false;
+  const rows = await pr.json();
+  return !!(rows[0] && rows[0].is_admin);
+}
+
+let storePromise;
+async function catalogStore() {
+  if (!storePromise) storePromise = import('@netlify/blobs').then(({ getStore }) => getStore({ name: 'vipremixestools-dropbox-catalog', consistency: 'strong' }));
+  return storePromise;
+}
+
+exports.handler = async event => {
+  try {
+    if (event.httpMethod === 'GET') {
+      const q = event.queryStringParameters || {};
+      const media = String(q.media || 'audio').toLowerCase() === 'video' ? 'video' : 'audio';
+      const year = Number(q.year);
+      if (!Number.isInteger(year) || year < 2014 || year > 2026) return reply(400, { error: 'Año inválido.' });
+      const store = await catalogStore();
+      const ready = await store.get(media + ':ready', { type: 'json', consistency: 'strong' });
+      if (!ready || ready.ready !== true) return reply(200, { media, year, items: null, ready: false });
+      const saved = await store.get(media + ':' + year, { type: 'json', consistency: 'strong' });
+      return reply(200, { media, year, items: saved && Array.isArray(saved.items) ? saved.items : null, ready: true, updatedAt: saved && saved.updatedAt || null });
+    }
+    if (event.httpMethod === 'POST') {
+      if (!(await isAdmin(event))) return reply(403, { error: 'Solo el administrador puede actualizar el catálogo compartido.' });
+      const body = JSON.parse(event.body || '{}');
+      const media = String(body.media || 'audio').toLowerCase() === 'video' ? 'video' : 'audio';
+      const store = await catalogStore();
+      if (body.action === 'publish-ready') {
+        await store.setJSON(media + ':ready', { ready: true, updatedAt: new Date().toISOString() });
+        return reply(200, { ok: true, media, ready: true });
+      }
+      const year = Number(body.year);
+      const items = body.items;
+      if (!Number.isInteger(year) || year < 2014 || year > 2026) return reply(400, { error: 'Año inválido.' });
+      if (!Array.isArray(items) || items.length > 15000) return reply(400, { error: 'Contenido de catálogo inválido.' });
+      const root = '/vipremixestools.com/' + (media === 'video' ? 'Video' : 'Audio') + '/' + year;
+      for (const item of items) {
+        if (!item || typeof item.path !== 'string' || !item.path.toLowerCase().startsWith(root.toLowerCase() + '/')) {
+          return reply(400, { error: 'El catálogo contiene una ruta fuera del año autorizado.' });
+        }
+      }
+      await store.setJSON(media + ':' + year, { items, updatedAt: new Date().toISOString() });
+      return reply(200, { ok: true, media, year, count: items.length });
+    }
+    return reply(405, { error: 'Método no permitido.' });
+  } catch (error) {
+    console.error('[dropbox-shared-catalog]', error && error.message || error);
+    return reply(500, { error: 'No se pudo consultar o guardar el catálogo compartido.' });
+  }
+};
