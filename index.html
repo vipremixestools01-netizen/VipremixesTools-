@@ -1643,7 +1643,7 @@
             const menu = document.getElementById('monthFilterMenu');
             if (!select || !menu) return;
             const modePool = catalogSourceTracks().filter(r => currentMode === 'video' ? isVideoTrack(r) : !isVideoTrack(r));
-            const years = Array.from({ length: 14 }, (_, i) => String(2014 + i)).reverse(); // Rango fijo solicitado: 2014–2027
+            const years = Array.from({ length: 13 }, (_, i) => String(2026 - i)); // Rango Dropbox: 2014–2026
             const countYear = year => modePool.filter(r => trackYear(r) === year).length;
             const countMonth = (year, month) => modePool.filter(r => trackYear(r) === year && trackMonth(r) === month).length;
             const countNoMonth = year => modePool.filter(r => trackYear(r) === year && !trackMonth(r)).length;
@@ -2747,19 +2747,39 @@ async function loadDropboxCatalog(force=false) {
   const status=document.getElementById('dropboxCatalogStatus');if(status){status.classList.remove('hidden');status.textContent='Conectando con Dropbox · '+(media==='video'?'Video':'Audio')+'…';}
   try{
    const headers={};try{const {data:{session}}=await sb.auth.getSession();if(session)headers.Authorization='Bearer '+session.access_token;}catch(_){}
-   const folders=[root];let folderIndex=0,allItems=[],pages=0;
-   while(folderIndex<folders.length){
-    const folder=folders[folderIndex++];let cursor='';
-    do{
-     const params=cursor?'media='+media+'&cursor='+encodeURIComponent(cursor):'media='+media+'&path='+encodeURIComponent(folder);
-     const r=await fetch('/.netlify/functions/dropbox-catalog?action=list&'+params,{headers,cache:'no-store'}),j=await r.json().catch(()=>({}));
-     if(!r.ok)throw new Error(j.error||('Dropbox respondió '+r.status));
-     allItems=allItems.concat(Array.isArray(j.items)?j.items:[]);
-     if(Array.isArray(j.folders))for(const path of j.folders)if(path.toLowerCase().startsWith(root.toLowerCase()+'/'))folders.push(path);
-     cursor=j.has_more&&j.cursor?j.cursor:'';
-     pages++;if(status)status.textContent='Cargando '+(media==='video'?'Videos':'Audio')+'… '+allItems.length.toLocaleString('es-DO')+' archivos; '+folderIndex+'/'+folders.length+' carpetas';
-     if(pages>=5000)throw new Error('La biblioteca es demasiado grande para cargarla completa de una vez.');
-    }while(cursor);
+   const allItems=[];let pages=0;
+   const listFolderPage=async(folder,cursor='')=>{
+    const params=cursor?'media='+media+'&cursor='+encodeURIComponent(cursor):'media='+media+'&path='+encodeURIComponent(folder);
+    const response=await fetch('/.netlify/functions/dropbox-catalog?action=list&'+params,{headers,cache:'no-store'});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||('Dropbox respondió '+response.status));
+    pages++;return data;
+   };
+   // Primero se consultan únicamente las carpetas del nivel principal para localizar los años.
+   const yearFolders=new Map();let rootCursor='';
+   do{
+    const page=await listFolderPage(root,rootCursor);
+    (page.folders||[]).forEach(path=>{
+     const name=String(path).split('/').filter(Boolean).pop();
+     if(/^201[4-9]$|^202[0-6]$/.test(name))yearFolders.set(Number(name),path);
+    });
+    rootCursor=page.has_more&&page.cursor?page.cursor:'';
+   }while(rootCursor);
+   // Cada año se procesa completo, en orden, antes de comenzar el siguiente.
+   for(let year=2014;year<=2026;year++){
+    const yearRoot=yearFolders.get(year);if(!yearRoot)continue;
+    const queue=[yearRoot];let folderIndex=0;
+    if(status)status.textContent='Cargando '+(media==='video'?'videos':'audio')+' del año '+year+'…';
+    while(folderIndex<queue.length){
+     const folder=queue[folderIndex++];let cursor='';
+     do{
+      const page=await listFolderPage(folder,cursor);
+      allItems.push(...(Array.isArray(page.items)?page.items:[]));
+      if(Array.isArray(page.folders))for(const path of page.folders)if(path.toLowerCase().startsWith(yearRoot.toLowerCase()+'/'))queue.push(path);
+      cursor=page.has_more&&page.cursor?page.cursor:'';
+      if(status)status.textContent='Año '+year+' · '+allItems.length.toLocaleString('es-DO')+' '+(media==='video'?'videos':'archivos de audio')+' cargados';
+     }while(cursor);
+    }
    }
    const tracks=allItems.map(x=>{
     const year=Number(x.year)||0,month=Number(x.month)||0,t={id:'dbx:'+x.id,source:'dropbox',title:x.label||x.name||'Sin título',artist:'',remixer:'',portal:'',genre:x.genre||'Dropbox',bpm:null,date:'',path:'dropbox:'+x.path,ext:(x.ext||'mp3').toLowerCase(),fileSize:Number(x.size)||0,musicalKey:'',camelotKey:'',duration:null,keyStatus:'pending',rating:'',ratingStatus:'',popularity:0,releaseDate:'',popStatus:'',popMatched:'',catalogVersion:'',updYear:year,updMonth:month,updName:'',coverUrl:DEFAULT_COVER,isVip:true,isFavorite:false,dropboxName:x.name||''};
