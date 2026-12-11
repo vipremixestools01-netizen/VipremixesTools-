@@ -1615,37 +1615,63 @@
 
         const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
         function monthLabel(ym) { const [y, m] = ym.split('-'); return `${MESES[parseInt(m, 10) - 1]} ${y}`; }
-        // Desde este año hacia abajo el catálogo se muestra solo por año (sin desplegar meses).
-        const YEAR_ONLY_MAX = 2024;
-        function isYearOnly(y) { return Number(y) <= YEAR_ONLY_MAX; }
+        // Todos los años muestran sus meses; los registros sin mes quedan separados.
+        function trackYear(track) {
+            const date = String(track && track.date || '');
+            const fromDate = date.match(/^(\d{4})/);
+            return fromDate ? fromDate[1] : Number(track && track.updYear) > 0 ? String(track.updYear) : '';
+        }
+        function trackMonth(track) {
+            const date = String(track && track.date || '');
+            const match = date.match(/^\d{4}-(\d{2})/);
+            const month = match ? Number(match[1]) : Number(track && track.updMonth);
+            return month >= 1 && month <= 12 ? String(month).padStart(2, '0') : '';
+        }
+        function monthFilterMatches(track, filter) {
+            if (filter === 'ALL') return true;
+            const year = trackYear(track);
+            if (filter.length === 4) return year === filter;
+            const parts = filter.split('-');
+            if (year !== parts[0]) return false;
+            return parts[1] === 'NONE' ? !trackMonth(track) : trackMonth(track) === parts[1];
+        }
         let expandedMonthYear = currentMonthFilter === 'ALL' ? String(new Date().getFullYear()) : String(currentMonthFilter).slice(0,4);
         function renderMonthFilter() {
             const select = document.getElementById('monthSelectFilter');
             const menu = document.getElementById('monthFilterMenu');
             if (!select || !menu) return;
             const modePool = allRemixes.filter(r => currentMode === 'video' ? isVideoTrack(r) : !isVideoTrack(r));
-            const years = Array.from({length:14},(_,i)=>String(2027-i)); // 2014–2027
-            const countPrefix = prefix => modePool.filter(r => String(r.date || '').startsWith(prefix)).length;
+            const years = [...new Set([...modePool.map(trackYear).filter(Boolean), String(new Date().getFullYear())])].sort((a,b) => Number(b)-Number(a));
+            const countYear = year => modePool.filter(r => trackYear(r) === year).length;
+            const countMonth = (year, month) => modePool.filter(r => trackYear(r) === year && trackMonth(r) === month).length;
+            const countNoMonth = year => modePool.filter(r => trackYear(r) === year && !trackMonth(r)).length;
             select.innerHTML = '<option value="ALL">Mes / Año</option>' + years.map(y => '<option value="'+y+'">'+y+'</option>').join('');
-            const selectedLabel = currentMonthFilter === 'ALL' ? 'Mes' : (currentMonthFilter.length === 4 ? currentMonthFilter : monthLabel(currentMonthFilter));
+            let selectedLabel = 'Mes';
+            if (currentMonthFilter !== 'ALL') {
+                if (currentMonthFilter.length === 4) selectedLabel = currentMonthFilter;
+                else if (currentMonthFilter.endsWith('-NONE')) selectedLabel = 'Mes no especificado ' + currentMonthFilter.slice(0,4);
+                else selectedLabel = monthLabel(currentMonthFilter);
+            }
             const trigger = document.querySelector('#monthFilterWrap .nav-filter-trigger');
             if (trigger) trigger.innerHTML = escapeHtml(selectedLabel) + ' <i class="fa-solid fa-chevron-down"></i>';
             menu.innerHTML = '<button type="button" class="month-all-option '+(currentMonthFilter==='ALL'?'active':'')+'" onclick="filterByMonth(\'ALL\');closeNavFilters()">Todos los meses y años</button>' +
                 years.map(year => {
-                    const yearOnly = isYearOnly(year);
-                    const open = !yearOnly && expandedMonthYear === year;
-                    const yearCount = countPrefix(year);
+                    const open = expandedMonthYear === year;
+                    const yearCount = countYear(year);
                     const monthsHtml = MESES.map((name,i) => {
-                        const ym = year+'-'+String(i+1).padStart(2,'0');
-                        const count = countPrefix(ym);
+                        const mm = String(i+1).padStart(2,'0');
+                        const ym = year+'-'+mm;
+                        const count = countMonth(year, mm);
                         return '<button type="button" class="month-child-option '+(currentMonthFilter===ym?'active':'')+'" onclick="filterByMonth(\''+ym+'\');closeNavFilters()"><span>'+name+'</span><small>'+count+'</small></button>';
                     }).join('');
-                    return '<section class="month-year-group"><div class="month-year-row"><button type="button" class="month-year-select '+(currentMonthFilter===year?'active':'')+'" onclick="selectMonthYear(\''+year+'\',event)"><span>'+year+'</span><small>'+yearCount+' canciones</small></button>'+(yearOnly?'':'<button type="button" class="month-year-toggle" aria-label="Mostrar meses de '+year+'" onclick="toggleMonthYear(\''+year+'\',event)"><i class="fa-solid fa-chevron-'+(open?'up':'down')+'"></i></button>')+'</div>'+(yearOnly?'':'<div class="month-year-children '+(open?'':'hidden')+'">'+monthsHtml+'</div>')+'</section>';
+                    const noMonthCount = countNoMonth(year);
+                    const noMonthHtml = noMonthCount ? '<button type="button" class="month-child-option '+(currentMonthFilter===year+'-NONE'?'active':'')+'" onclick="filterByMonth(\''+year+'-NONE\');closeNavFilters()"><span>Mes no especificado</span><small>'+noMonthCount+'</small></button>' : '';
+                    return '<section class="month-year-group"><div class="month-year-row"><button type="button" class="month-year-select '+(currentMonthFilter===year?'active':'')+'" onclick="selectMonthYear(\''+year+'\',event)"><span>'+year+'</span><small>'+yearCount+' canciones</small></button><button type="button" class="month-year-toggle" aria-label="Mostrar meses de '+year+'" onclick="toggleMonthYear(\''+year+'\',event)"><i class="fa-solid fa-chevron-'+(open?'up':'down')+'"></i></button></div><div class="month-year-children '+(open?'':'hidden')+'">'+monthsHtml+noMonthHtml+'</div></section>';
                 }).join('');
         }
-        function selectMonthYear(year, event) { if (event) event.stopPropagation(); currentMonthFilter = year; expandedMonthYear = isYearOnly(year) ? '' : year; renderTracksTable(); renderMonthFilter(); if (isYearOnly(year)) closeNavFilters(); }
-        function toggleMonthYear(year, event) { if (event) event.stopPropagation(); if (isYearOnly(year)) return; expandedMonthYear = expandedMonthYear === year ? '' : year; renderMonthFilter(); }
-        function filterByMonth(ym) { currentMonthFilter = ym; if (ym !== 'ALL' && !isYearOnly(ym.slice(0,4))) expandedMonthYear = ym.slice(0,4); renderTracksTable(); renderMonthFilter(); }
+        function selectMonthYear(year, event) { if (event) event.stopPropagation(); currentMonthFilter = year; expandedMonthYear = year; renderTracksTable(); renderMonthFilter(); }
+        function toggleMonthYear(year, event) { if (event) event.stopPropagation(); expandedMonthYear = expandedMonthYear === year ? '' : year; renderMonthFilter(); }
+        function filterByMonth(ym) { currentMonthFilter = ym; if (ym !== 'ALL') expandedMonthYear = ym.slice(0,4); renderTracksTable(); renderMonthFilter(); }
         function renderRatingFilter() {
             const select = document.getElementById('ratingSelectFilter');
             if (!select) return;
@@ -1655,7 +1681,7 @@
                 if (currentMode === 'video' ? !isVideoTrack(r) : isVideoTrack(r)) return;
                 if (currentPortalFilter !== "ALL" && r.portal !== currentPortalFilter) return;
                 if (currentGenreFilter !== "ALL" && !genreMatchesTrack(r, currentGenreFilter)) return;
-                if (currentMonthFilter !== "ALL" && !(r.date || '').startsWith(currentMonthFilter)) return;
+                if (!monthFilterMatches(r, currentMonthFilter)) return;
                 const v = parseTrackInfo(r).rating; if (n[v] !== undefined) n[v]++;
             });
             select.innerHTML = `<option value="ALL">Clean / Dirty</option>` +
@@ -1683,7 +1709,7 @@
                 if (currentMode === 'video' ? !isVideoTrack(r) : isVideoTrack(r)) return;
                 if (currentPortalFilter !== "ALL" && r.portal !== currentPortalFilter) return;
                 if (currentGenreFilter !== "ALL" && !genreMatchesTrack(r, currentGenreFilter)) return;
-                if (currentMonthFilter !== "ALL" && !(r.date || '').startsWith(currentMonthFilter)) return;
+                if (!monthFilterMatches(r, currentMonthFilter)) return;
                 if (currentRatingFilter !== "ALL" && parseTrackInfo(r).rating !== currentRatingFilter) return;
                 trackTypes(r).forEach(t => n[t]++);
             });
@@ -1947,7 +1973,7 @@ function filterByDj(name) {
                 // Comparar géneros normalizados evita fallos por mayúsculas, acentos o espacios.
                 const matchesGenre = currentGenreFilter === "ALL" ||
                     genreMatchesTrack(track, currentGenreFilter);
-                const matchesMonth = currentMonthFilter === "ALL" || (track.date || '').startsWith(currentMonthFilter);
+                const matchesMonth = monthFilterMatches(track, currentMonthFilter);
                 const matchesRating = currentRatingFilter === "ALL" || parseTrackInfo(track).rating === currentRatingFilter;
                 const matchesType = currentTypeFilter === "ALL" || trackTypes(track).includes(currentTypeFilter);
                 const haystack = track._searchText || '';
