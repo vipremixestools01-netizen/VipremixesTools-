@@ -70,17 +70,24 @@ exports.handler = async event => {
     const entries = result.entries || [];
     const folderPaths = entries.filter(x => x['.tag'] === 'folder').map(x => x.path_lower || x.path_display).filter(Boolean);
     const monthNames = { enero:1, ene:1, january:1, jan:1, febrero:2, february:2, feb:2, marzo:3, march:3, mar:3, abril:4, abr:4, april:4, apr:4, mayo:5, may:5, junio:6, jun:6, june:6, julio:7, jul:7, july:7, agosto:8, ago:8, august:8, aug:8, septiembre:9, setiembre:9, sept:9, sep:9, september:9, octubre:10, oct:10, october:10, noviembre:11, nov:11, november:11, diciembre:12, dic:12, dec:12, december:12 };
+    const monthFromFolder = value => {
+      const raw = String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const numeric = raw.match(/(?:^|[^0-9])(0?[1-9]|1[0-2])(?:[^0-9]|$)/);
+      if (numeric) return Number(numeric[1]);
+      for (const [name, number] of Object.entries(monthNames)) {
+        if (new RegExp('(?:^|[^a-z])' + name + '(?:$|[^a-z])', 'i').test(raw)) return number;
+      }
+      return 0;
+    };
     const items = entries.filter(x => x['.tag'] === 'file').map(x => {
       const ext = extOf(x.name), parts = String(x.path_display || x.path_lower || '').split('/').filter(Boolean);
       const yi = parts.findIndex(p => /^20\d{2}$/.test(p));
       const year = yi >= 0 ? parts[yi] : '';
-      let month = 0;
-      if (yi >= 0 && parts[yi + 1]) {
-        const mp = parts[yi + 1].toLowerCase();
-        month = /^(0?[1-9]|1[0-2])$/.test(mp) ? Number(mp) : (monthNames[mp] || 0);
-      }
-      const folderParts = parts.slice(0, -1);
-      const genrePart = yi >= 0 ? (folderParts[yi + 2] || 'Audio') : 'Audio';
+      const folderParts = parts.slice(yi >= 0 ? yi + 1 : 0, -1);
+      // Busca el mes en cualquier nivel debajo del año: Año/Mes/Archivo o Año/Género/Mes/Archivo.
+      const month = folderParts.map(monthFromFolder).find(Boolean) || 0;
+      // El género es la primera carpeta que no sea el mes.
+      const genrePart = folderParts.find(p => !monthFromFolder(p)) || (media === 'video' ? 'Video' : 'Audio');
       return { id: x.id, path: x.path_lower, name: x.name, label: x.name.replace(/\.[^.]+$/, ''), ext, size: x.size || 0, modified: x.server_modified || '', genre: genrePart || 'Dropbox', year, month, video: VIDEO.has(ext) };
     }).filter(x => x.ext && Number(x.year) >= 2014 && Number(x.year) <= 2026 && (media === 'video' ? VIDEO.has(x.ext) : ['mp3','wav','m4a','aac','flac','ogg'].includes(x.ext)));
     return reply(200, { media, root, total: items.length, items, folders: folderPaths, has_more: !!result.has_more, cursor: result.has_more ? result.cursor : null });
