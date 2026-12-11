@@ -2077,7 +2077,8 @@ function filterByDj(name) {
         function renderDropboxTracksTable(){
             renderRatingFilter();renderTypeFilter();const tbody=document.getElementById('tracksTableBody');if(!tbody)return;
             const words=normalizeText(searchQuery).split(' ').filter(Boolean);
-            let rows=dropboxRemixes.filter(t=>(currentMode==='video'?isVideoTrack(t):!isVideoTrack(t))&&(currentGenreFilter==='ALL'||genreMatchesTrack(t,currentGenreFilter))&&monthFilterMatches(t,currentMonthFilter)&&(currentRatingFilter==='ALL'||parseTrackInfo(t).rating===currentRatingFilter)&&(currentTypeFilter==='ALL'||trackTypes(t).includes(currentTypeFilter))&&words.every(w=>(t._searchText||'').includes(w)));
+            const sourceTracks=currentDropboxTracks();
+            let rows=sourceTracks.filter(t=>(currentMode==='video'?isVideoTrack(t):!isVideoTrack(t))&&(currentGenreFilter==='ALL'||genreMatchesTrack(t,currentGenreFilter))&&monthFilterMatches(t,currentMonthFilter)&&(currentRatingFilter==='ALL'||parseTrackInfo(t).rating===currentRatingFilter)&&(currentTypeFilter==='ALL'||trackTypes(t).includes(currentTypeFilter))&&words.every(w=>(t._searchText||'').includes(w)));
             if(keySortDir)rows=rows.slice().sort((a,b)=>a.title.localeCompare(b.title,'es',{numeric:true})*(keySortDir==='asc'?1:-1));
             const pages=Math.max(1,Math.ceil(rows.length/TABLE_PAGE_SIZE));if(tablePage>pages)tablePage=pages;renderPager(rows.length,pages);rows=rows.slice((tablePage-1)*TABLE_PAGE_SIZE,tablePage*TABLE_PAGE_SIZE);
             const status=document.getElementById('dropboxCatalogStatus');if(status)status.classList.remove('hidden');
@@ -2088,8 +2089,8 @@ function filterByDj(name) {
             }).join('');
         }
         async function playDropboxTrack(id){
-            const t=dropboxRemixes.find(x=>x.id===id);if(!t)return;if(!currentUser){openLoginModal();return;}if(!(await verifyMembershipServer())){openPaywallModal();return;}
-            try{const url=await signedUrl(t.path,3600);audioPlayer.pause();currentPlayingId=t.id;currentPlayingIndex=null;const old=audioPlayer.dataset.blobUrl;audioPlayer.dataset.blob='';audioPlayer.dataset.blobUrl='';if(old)URL.revokeObjectURL(old);audioPlayer.src=url;await audioPlayer.play();isPlaying=true;playerTrackTitle.textContent=t.title;playerTrackArtist.textContent='Dropbox · '+t.genre;updatePlayPauseUI();renderTracksTable();}catch(e){alert('No se pudo reproducir desde Dropbox: '+e.message);}
+            const t=currentDropboxTracks().find(x=>x.id===id);if(!t)return;if(!currentUser){openLoginModal();return;}if(!(await verifyMembershipServer())){openPaywallModal();return;}
+            try{const url=await signedUrl(t.path,3600);if(currentMode==='video'){openVideoModal(url,t);return;}audioPlayer.pause();currentPlayingId=t.id;currentPlayingIndex=null;const old=audioPlayer.dataset.blobUrl;audioPlayer.dataset.blob='';audioPlayer.dataset.blobUrl='';if(old)URL.revokeObjectURL(old);audioPlayer.src=url;await audioPlayer.play();isPlaying=true;playerTrackTitle.textContent=t.title;playerTrackArtist.textContent='Dropbox · '+t.genre;updatePlayPauseUI();renderTracksTable();}catch(e){alert('No se pudo reproducir desde Dropbox: '+e.message);}
         }
         async function downloadDropboxTrack(id){
             const t=dropboxRemixes.find(x=>x.id===id);if(!t)return;if(!currentUser){openLoginModal();return;}if(!(await verifyMembershipServer())){openPaywallModal();return;}
@@ -2249,6 +2250,7 @@ function filterByDj(name) {
             });
             document.getElementById('mainViewContainer').classList.remove('hidden');
             applyModeUI();
+            if(currentCatalogSource==='dropbox')loadDropboxCatalog().then(()=>{renderMonthFilter();renderRatingFilter();renderTypeFilter();renderPortalsSidebar();renderTracksTable();updateSummaryCounts();}).catch(()=>{});
             window.scrollTo(0, 0);
             requestAnimationFrame(() => {
                 try { resetFilters(); }
@@ -2715,7 +2717,8 @@ function toggleFavorite(i) {
 }
 
 const TRACK_COLS = 'id,title,artist,remixer,portal,genre,bpm,created_at,storage_path,ext,file_size,musical_key,camelot_key,duration_seconds,key_analysis_status,rating,rating_status,cover_url,version,popularity,release_date,pop_status,pop_matched,update_year,update_month,update_name';
-let currentCatalogSource='supabase', dropboxRemixes=[], dropboxLoaded=false, dropboxLoading=null;
+let currentCatalogSource='supabase', dropboxAudioRemixes=[], dropboxVideoRemixes=[], dropboxAudioLoaded=false, dropboxVideoLoaded=false, dropboxAudioLoading=null, dropboxVideoLoading=null;
+function currentDropboxTracks(){return currentMode==='video'?dropboxVideoRemixes:dropboxAudioRemixes;}
 async function dropboxApi(body) {
  const {data:{session}}=await sb.auth.getSession(); if(!session) throw new Error('Inicia sesión para acceder a Dropbox.');
  const r=await fetch('/.netlify/functions/dropbox-catalog',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify(body)});
@@ -2734,43 +2737,40 @@ async function connectDropboxOAuth(){
  }catch(e){alert('No se pudo iniciar la reconexión: '+e.message);}
 }
 async function loadDropboxCatalog(force=false) {
- if(dropboxLoading)return dropboxLoading; if(dropboxLoaded&&!force)return dropboxRemixes;
- dropboxLoading=(async()=>{
-  const status=document.getElementById('dropboxCatalogStatus'); if(status){status.classList.remove('hidden');status.textContent='Conectando con Dropbox…';}
-  try {
-   const headers={}; try{const {data:{session}}=await sb.auth.getSession();if(session)headers.Authorization='Bearer '+session.access_token;}catch(_){}
-   const folders=['/vipremixestools.com/Audio'];let folderIndex=0,allItems=[],pages=0;
+ const media=currentMode==='video'?'video':'audio', root='/vipremixestools.com/'+(media==='video'?'Video':'Audio');
+ const loaded=media==='video'?dropboxVideoLoaded:dropboxAudioLoaded, loading=media==='video'?dropboxVideoLoading:dropboxAudioLoading;
+ if(loading)return loading;if(loaded&&!force)return currentDropboxTracks();
+ const task=(async()=>{
+  const status=document.getElementById('dropboxCatalogStatus');if(status){status.classList.remove('hidden');status.textContent='Conectando con Dropbox · '+(media==='video'?'Video':'Audio')+'…';}
+  try{
+   const headers={};try{const {data:{session}}=await sb.auth.getSession();if(session)headers.Authorization='Bearer '+session.access_token;}catch(_){}
+   const folders=[root];let folderIndex=0,allItems=[],pages=0;
    while(folderIndex<folders.length){
     const folder=folders[folderIndex++];let cursor='';
-    do {
-     const params=cursor?'cursor='+encodeURIComponent(cursor):'path='+encodeURIComponent(folder);
+    do{
+     const params=cursor?'media='+media+'&cursor='+encodeURIComponent(cursor):'media='+media+'&path='+encodeURIComponent(folder);
      const r=await fetch('/.netlify/functions/dropbox-catalog?action=list&'+params,{headers,cache:'no-store'}),j=await r.json().catch(()=>({}));
      if(!r.ok)throw new Error(j.error||('Dropbox respondió '+r.status));
      allItems=allItems.concat(Array.isArray(j.items)?j.items:[]);
-     if(Array.isArray(j.folders))for(const f of j.folders)folders.push(f);
+     if(Array.isArray(j.folders))for(const path of j.folders)if(path.toLowerCase().startsWith(root.toLowerCase()+'/'))folders.push(path);
      cursor=j.has_more&&j.cursor?j.cursor:'';
-     pages++;
-     if(status)status.textContent='Cargando Dropbox… '+allItems.length.toLocaleString('es-DO')+' archivos; '+folderIndex+'/'+folders.length+' carpetas';
+     pages++;if(status)status.textContent='Cargando '+(media==='video'?'Videos':'Audio')+'… '+allItems.length.toLocaleString('es-DO')+' archivos; '+folderIndex+'/'+folders.length+' carpetas';
      if(pages>=5000)throw new Error('La biblioteca es demasiado grande para cargarla completa de una vez.');
-    } while(cursor);
+    }while(cursor);
    }
-   dropboxRemixes=allItems.map(x=>{
+   const tracks=allItems.map(x=>{
     const year=Number(x.year)||0,month=Number(x.month)||0,t={id:'dbx:'+x.id,source:'dropbox',title:x.label||x.name||'Sin título',artist:'',remixer:'',portal:'',genre:x.genre||'Dropbox',bpm:null,date:'',path:'dropbox:'+x.path,ext:(x.ext||'mp3').toLowerCase(),fileSize:Number(x.size)||0,musicalKey:'',camelotKey:'',duration:null,keyStatus:'pending',rating:'',ratingStatus:'',popularity:0,releaseDate:'',popStatus:'',popMatched:'',catalogVersion:'',updYear:year,updMonth:month,updName:'',coverUrl:DEFAULT_COVER,isVip:true,isFavorite:false,dropboxName:x.name||''};
     t._searchText=normalizeText([t.title,t.genre,t.dropboxName,year,month?MESES[month-1]:''].join(' '));return t;
    });
-   dropboxLoaded=true;if(status){status.textContent=dropboxRemixes.length?dropboxRemixes.length.toLocaleString('es-DO')+' archivos encontrados en Dropbox.':'Dropbox conectado; no se encontraron archivos compatibles.';if(isAdmin){let btn=document.getElementById('dropboxReconnectBtn');if(!btn){btn=document.createElement('button');btn.id='dropboxReconnectBtn';btn.type='button';btn.className='ml-2 underline font-semibold text-brand-crimson';btn.textContent='Reconectar Dropbox';btn.onclick=connectDropboxOAuth;status.appendChild(btn);}}}
-   return dropboxRemixes;
-  }catch(e){
-   console.error('loadDropboxCatalog:',e);
-   if(status){
-    status.textContent='No se pudo conectar con Dropbox: '+e.message;
-    if(isAdmin){let btn=document.getElementById('dropboxReconnectBtn');if(!btn){btn=document.createElement('button');btn.id='dropboxReconnectBtn';btn.type='button';btn.className='ml-2 underline font-semibold text-brand-crimson';btn.textContent='Reconectar Dropbox';btn.onclick=connectDropboxOAuth;status.appendChild(btn);}}
-   }
-   throw e;
-  }finally{dropboxLoading=null;}
- })();return dropboxLoading;
+   if(media==='video'){dropboxVideoRemixes=tracks;dropboxVideoLoaded=true;}else{dropboxAudioRemixes=tracks;dropboxAudioLoaded=true;}
+   if(status)status.textContent=tracks.length?tracks.length.toLocaleString('es-DO')+' '+(media==='video'?'videos':'archivos de audio')+' encontrados en Dropbox ('+media.toUpperCase()+').':'Dropbox conectado; no se encontraron archivos en '+root+'.';
+   return tracks;
+  }catch(e){console.error('loadDropboxCatalog:',e);if(status)status.textContent='No se pudo conectar con Dropbox ('+media+'): '+e.message;throw e;}
+  finally{if(media==='video')dropboxVideoLoading=null;else dropboxAudioLoading=null;}
+ })();
+ if(media==='video')dropboxVideoLoading=task;else dropboxAudioLoading=task;return task;
 }
-function catalogSourceTracks(){return currentCatalogSource==='dropbox'?dropboxRemixes:allRemixes;}
+function catalogSourceTracks(){return currentCatalogSource==='dropbox'?currentDropboxTracks():allRemixes;}
 async function switchCatalogSource(source){
  currentCatalogSource=source==='dropbox'?'dropbox':'supabase';const dbxStatus=document.getElementById('dropboxCatalogStatus');if(dbxStatus&&currentCatalogSource==='dropbox'){dbxStatus.classList.remove('hidden');dbxStatus.textContent='Preparando conexión con Dropbox…';}currentPortalFilter='ALL';currentGenreFilter='ALL';currentMonthFilter='ALL';currentRatingFilter='ALL';currentTypeFilter='ALL';searchQuery='';topOnly=false;newOnly=false;
  const q=document.getElementById('searchInput');if(q)q.value='';const s=document.getElementById('catalogSourceSelect');if(s)s.value=currentCatalogSource;
