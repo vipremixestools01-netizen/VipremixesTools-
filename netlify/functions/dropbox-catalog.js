@@ -66,7 +66,7 @@ exports.handler = async event => {
     }
     const entries = result.entries || [];
     const folderPaths = entries.filter(x => x['.tag'] === 'folder').map(x => x.path_lower || x.path_display).filter(Boolean);
-    const monthNames = { january:1, jan:1, febrero:2, february:2, feb:2, marzo:3, march:3, mar:3, abril:4, april:4, apr:4, mayo:5, may:5, junio:6, june:6, jun:6, julio:7, july:7, jul:7, agosto:8, august:8, aug:8, septiembre:9, setiembre:9, september:9, sep:9, octubre:10, october:10, oct:10, noviembre:11, november:11, nov:11, diciembre:12, december:12, dec:12 };
+    const monthNames = { enero:1, ene:1, january:1, jan:1, febrero:2, february:2, feb:2, marzo:3, march:3, mar:3, abril:4, abr:4, april:4, apr:4, mayo:5, may:5, junio:6, jun:6, june:6, julio:7, jul:7, july:7, agosto:8, ago:8, august:8, aug:8, septiembre:9, setiembre:9, sept:9, sep:9, september:9, octubre:10, oct:10, october:10, noviembre:11, nov:11, november:11, diciembre:12, dic:12, dec:12, december:12 };
     const items = entries.filter(x => x['.tag'] === 'file').map(x => {
       const ext = extOf(x.name), parts = String(x.path_display || x.path_lower || '').split('/').filter(Boolean);
       const yi = parts.findIndex(p => /^20\d{2}$/.test(p));
