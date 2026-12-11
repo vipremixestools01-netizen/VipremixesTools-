@@ -2736,6 +2736,7 @@ function currentDropboxTracks(){return currentMode==='video'?dropboxVideoRemixes
 const DBX_CACHE_DB='vipremixestools_dropbox_cache_v1', DBX_CACHE_STORE='years';
 function dbxCacheOpen(){return new Promise((resolve,reject)=>{if(!('indexedDB' in window)){reject(new Error('Este navegador no permite guardar el progreso local.'));return;}const req=indexedDB.open(DBX_CACHE_DB,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(DBX_CACHE_STORE))req.result.createObjectStore(DBX_CACHE_STORE);};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
 async function dbxCacheGet(media,year){const db=await dbxCacheOpen();return new Promise((resolve,reject)=>{const tx=db.transaction(DBX_CACHE_STORE,'readonly'),req=tx.objectStore(DBX_CACHE_STORE).get(media+':'+year);req.onsuccess=()=>{db.close();resolve(req.result||null);};req.onerror=()=>{db.close();reject(req.error);};});}
+async function dbxCacheGetYears(media,years){const db=await dbxCacheOpen();return new Promise((resolve,reject)=>{const tx=db.transaction(DBX_CACHE_STORE,'readonly'),store=tx.objectStore(DBX_CACHE_STORE),out=new Map();years.forEach(year=>{const req=store.get(media+':'+year);req.onsuccess=()=>{if(Array.isArray(req.result))out.set(year,req.result);};});tx.oncomplete=()=>{db.close();resolve(out);};tx.onerror=()=>{db.close();reject(tx.error);};tx.onabort=()=>{db.close();reject(tx.error);};});}
 async function dbxCachePut(media,year,items){const db=await dbxCacheOpen();return new Promise((resolve,reject)=>{const tx=db.transaction(DBX_CACHE_STORE,'readwrite');tx.objectStore(DBX_CACHE_STORE).put(items,media+':'+year);tx.oncomplete=()=>{db.close();resolve(true);};tx.onerror=()=>{db.close();reject(tx.error);};tx.onabort=()=>{db.close();reject(tx.error);};});}
 async function dbxProgressGet(media,year){const db=await dbxCacheOpen();return new Promise((resolve,reject)=>{const tx=db.transaction(DBX_CACHE_STORE,'readonly'),req=tx.objectStore(DBX_CACHE_STORE).get('progress:'+media+':'+year);req.onsuccess=()=>{db.close();resolve(req.result||null);};req.onerror=()=>{db.close();reject(req.error);};});}
 async function dbxProgressPut(media,year,progress){const db=await dbxCacheOpen();return new Promise((resolve,reject)=>{const tx=db.transaction(DBX_CACHE_STORE,'readwrite');tx.objectStore(DBX_CACHE_STORE).put(progress,'progress:'+media+':'+year);tx.oncomplete=()=>{db.close();resolve(true);};tx.onerror=()=>{db.close();reject(tx.error);};tx.onabort=()=>{db.close();reject(tx.error);};});}
@@ -2780,11 +2781,11 @@ async function loadDropboxCatalog(force=false) {
     t._searchText=normalizeText([t.title,t.genre,t.dropboxName,year,month?MESES[month-1]:''].join(' '));return t;
    });
    // Primero consulta la caché local de todos los años. Si está completa, no llama a Dropbox.
-   const cachedYears=new Map(), missingYears=[];
-   for(let year=2014;year<=2026;year++){
-    const items=await dbxCacheGet(media,year).catch(()=>null);
+   const years=Array.from({length:13},(_,i)=>2014+i);
+   const cachedYears=await dbxCacheGetYears(media,years).catch(()=>new Map()), missingYears=[];
+   for(const year of years){
     // En modo forzado, vuelve a consultar el año actual: Dropbox puede seguir recibiendo archivos después de la primera caché.
-    if(Array.isArray(items) && !(force && year === new Date().getFullYear())) cachedYears.set(year,items); else missingYears.push(year);
+    if(cachedYears.has(year) && !(force && year === new Date().getFullYear())) {} else {cachedYears.delete(year);missingYears.push(year);}
    }
    // Solo consulta la raíz de Dropbox si falta al menos un año en la caché.
    const yearFolders=new Map();
@@ -2844,9 +2845,15 @@ async function loadDropboxCatalog(force=false) {
  if(media==='video')dropboxVideoLoading=task;else dropboxAudioLoading=task;return task;
 }
 function catalogSourceTracks(){return currentCatalogSource==='dropbox'?currentDropboxTracks():allRemixes;}
+function applyCatalogSourcePermission(){
+ const select=document.getElementById('catalogSourceSelect');if(!select)return;
+ const vip=Array.from(select.options).find(o=>o.value==='supabase');if(vip)vip.hidden=!isAdmin;
+ if(!isAdmin){select.value='dropbox';currentCatalogSource='dropbox';}
+}
 async function switchCatalogSource(source){
+ if(!isAdmin && source!=='dropbox')source='dropbox';
  currentCatalogSource=source==='dropbox'?'dropbox':'supabase';const dbxStatus=document.getElementById('dropboxCatalogStatus');if(dbxStatus&&currentCatalogSource==='dropbox'){dbxStatus.classList.remove('hidden');dbxStatus.textContent='Preparando conexión con Dropbox…';}currentPortalFilter='ALL';currentGenreFilter='ALL';currentMonthFilter='ALL';currentRatingFilter='ALL';currentTypeFilter='ALL';searchQuery='';topOnly=false;newOnly=false;
- const q=document.getElementById('searchInput');if(q)q.value='';const s=document.getElementById('catalogSourceSelect');if(s)s.value=currentCatalogSource;
+ const q=document.getElementById('searchInput');if(q)q.value='';const s=document.getElementById('catalogSourceSelect');if(s)s.value=currentCatalogSource;applyCatalogSourcePermission();
  if(currentCatalogSource==='dropbox'){try{await loadDropboxCatalog();}catch(_){}}
  renderMonthFilter();renderRatingFilter();renderTypeFilter();renderPortalsSidebar();renderTracksTable();updateSummaryCounts();
 }
@@ -2904,7 +2911,9 @@ async function loadSession() {
         currentUser = { id: session.user.id, username: (p && p.username) || session.user.email, membershipExpires: p && p.membership_expires };
         isAdmin = !!(p && p.is_admin);
     }
-    safeRun('Cabecera de usuario', updateAuthHeader); safeRun('Barra de géneros', renderPortalsSidebar); safeRun('Tabla del catálogo', renderTracksTable);
+    safeRun('Cabecera de usuario', updateAuthHeader); applyCatalogSourcePermission();
+    if (!isAdmin) { await switchCatalogSource('dropbox'); }
+    else { safeRun('Barra de géneros', renderPortalsSidebar); safeRun('Tabla del catálogo', renderTracksTable); }
     if (typeof djAnalyzeRefreshUI === 'function') djAnalyzeRefreshUI();
     try { if (typeof djBatchCount === 'function' && document.getElementById('djBatchDlBtn')) djBatchCount(); } catch (_) {}
     if (!isAdmin && typeof djShowTab === 'function' && typeof djTab !== 'undefined' && ['keys','genres','delete'].includes(djTab)) djShowTab('batch');
@@ -5382,7 +5391,9 @@ function downloadCurrent() {
     const real = data && c < data.cols;
     const h = Math.max(1, (real ? data.amp[c] : phAmp(c)) * (H1 - stripH - 2));
     g1.globalAlpha = real ? (c < curCol ? 0.45 : 1) : (c < curCol ? 0.25 : 0.5);
-    g1.fillStyle = real ? `rgb(${data.rgb[c * 3]},${data.rgb[c * 3 + 1]},${data.rgb[c * 3 + 2]})` : 'rgb(110,125,160)';
+    const fallbackPalette = [[255,54,72],[70,235,100],[70,130,255],[150,90,255]];
+    const fc = fallbackPalette[Math.abs(Math.floor(c / 5)) % fallbackPalette.length], fv = 0.72 + 0.28 * Math.abs(Math.sin(c * 0.173));
+    g1.fillStyle = real ? `rgb(${data.rgb[c * 3]},${data.rgb[c * 3 + 1]},${data.rgb[c * 3 + 2]})` : `rgb(${Math.round(fc[0]*fv)},${Math.round(fc[1]*fv)},${Math.round(fc[2]*fv)})`;
     g1.fillRect(x, mid - h / 2, w, h);
    }
    g1.globalAlpha = 1;
@@ -5402,7 +5413,7 @@ function downloadCurrent() {
  }
 
  async function loadFor(id) {
-  const t = allRemixes.find(r => r.id === id), my = ++token;
+  const t = allRemixes.find(r => String(r.id) === String(id)) || dropboxAudioRemixes.find(r => String(r.id) === String(id)) || dropboxVideoRemixes.find(r => String(r.id) === String(id)), my = ++token;
   loadedId = id; data = null; ovCache = null;
   // Prueba de diagnóstico: abrir la web con ?sinonda=1 desactiva la onda para comprobar si influye en el error de reproducción
   if (/[?&]sinonda=1\b/.test(location.search)) { status = 'na'; draw(); return; }
