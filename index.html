@@ -2303,14 +2303,16 @@ function filterByDj(name) {
             document.getElementById('videoPreviewEnd').classList.add('hidden');
             v.currentTime = 0; v.play().catch(() => {});
         }
-        let currentVideoIndex = null;
+        let currentVideoIndex = null, currentVideoDropboxId = null;
         function downloadCurrentVideo() {
+            if (currentVideoDropboxId) { downloadDropboxTrack(currentVideoDropboxId); return; }
             if (currentVideoIndex === null) return;
             if (!hasMembership()) { closeVideoModal(); openPaywallModal(); return; }
             handleDownloadClick(currentVideoIndex);
         }
         function openVideoModal(url, t) {
             currentVideoIndex = allRemixes.indexOf(t);
+            currentVideoDropboxId = t && t.source === 'dropbox' ? t.id : null;
             const full = hasMembership();
             const note = document.getElementById('videoPreviewNote'); if (note) note.classList.toggle('hidden', full);
             document.getElementById('videoModalTitle').textContent = (t.title || '') + (t.artist ? ' — ' + t.artist : '');
@@ -2328,6 +2330,7 @@ function filterByDj(name) {
             v.play().catch(() => {});
         }
         function closeVideoModal() {
+            currentVideoDropboxId = null;
             const v = document.getElementById('videoModalPlayer'); if (!v) return;
             v.pause(); v.removeAttribute('src'); v.load();
             document.getElementById('videoPreviewEnd').classList.add('hidden');
