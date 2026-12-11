@@ -43,7 +43,7 @@ async function dbx(path, token, body) {
   return j;
 }
 const extOf = name => (String(name).split('.').pop() || '').toLowerCase();
-const VIDEO = new Set(['mp4','mov','m4v','webm']);
+const VIDEO = new Set(['mp4','mov','m4v','webm','avi','mkv','mpeg','mpg','m2v','3gp','ts','mts','m2ts','vob','wmv','flv','ogv']);
 const AUDIO_ROOT = '/vipremixestools.com/Audio';
 const VIDEO_ROOT = '/vipremixestools.com/Video';
 exports.handler = async event => {
