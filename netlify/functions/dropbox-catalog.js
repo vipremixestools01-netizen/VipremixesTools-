@@ -5,7 +5,7 @@ const reply = (statusCode, body) => ({ statusCode, headers: { 'Content-Type': 'a
 
 async function member(event) {
   const auth = event.headers.authorization || event.headers.Authorization || '';
-  if (!/^Bearer\\s+\\S+/i.test(auth)) return false;
+  if (!/^Bearer\s+\S+/i.test(auth)) return false;
   const h = { apikey: SUPABASE_KEY, Authorization: auth };
   const ur = await fetch(SUPABASE_URL + '/auth/v1/user', { headers: h });
   if (!ur.ok) return false;
@@ -62,7 +62,7 @@ exports.handler = async event => {
     }
     const items = entries.filter(x => x['.tag'] === 'file').map(x => {
       const ext = extOf(x.name);
-      return { id: x.id, path: x.path_lower, name: x.name, label: x.name.replace(/\\.[^.]+$/, ''), ext, size: x.size || 0, modified: x.server_modified || '', genre: (x.path_display || '').split('/').filter(Boolean)[0] || 'Dropbox', year: ((x.path_display || '').match(/(?:^|\\/)(20\\d{2})(?:\\/|$)/) || [])[1] || '', video: VIDEO.has(ext) };
+      return { id: x.id, path: x.path_lower, name: x.name, label: x.name.replace(/\.[^.]+$/, ''), ext, size: x.size || 0, modified: x.server_modified || '', genre: ((x.path_display || '').split('/').filter(Boolean).find(part => !/^(20\d{2}|0?[1-9]|1[0-2]|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$/i.test(part)) || 'Dropbox'), year: ((x.path_display || '').match(/(?:^|\/)(20\d{2})(?:\/|$)/) || [])[1] || '', video: VIDEO.has(ext) };
     }).filter(x => x.ext && ['mp3','wav','m4a','aac','flac','ogg','mp4','mov','m4v','webm','avi','mkv'].includes(x.ext));
     return reply(200, { total: items.length, items });
   } catch (e) {
