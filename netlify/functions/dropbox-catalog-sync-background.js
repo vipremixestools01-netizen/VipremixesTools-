@@ -2,6 +2,7 @@
 // Invoked only by the hourly scheduled starter; visitors never scan Dropbox.
 
 const YEARS = Array.from({ length: 13 }, (_, i) => 2014 + i);
+const CATALOG_CHUNK_SIZE = 4000;
 const ROOTS = {
   audio: '/vipremixestools.com/Audio',
   video: '/vipremixestools.com/Video'
@@ -115,8 +116,19 @@ async function syncMedia(media, token, store) {
   }
   for (const year of YEARS) {
     const items = byYear.get(year);
-    if (items.length > 15000) throw new Error(media + ' ' + year + ' supera el límite seguro de 15,000 archivos; no se publicó el catálogo.');
-    await store.setJSON(media + ':' + year, { items, updatedAt: new Date().toISOString() });
+    const updatedAt = new Date().toISOString();
+    const chunks = Math.ceil(items.length / CATALOG_CHUNK_SIZE);
+    for (let i = 0; i < chunks; i++) {
+      await store.setJSON(media + ':' + year + ':chunk:' + i, {
+        items: items.slice(i * CATALOG_CHUNK_SIZE, (i + 1) * CATALOG_CHUNK_SIZE),
+        updatedAt
+      });
+    }
+    const previous = await store.get(media + ':' + year + ':meta', { type: 'json', consistency: 'strong' });
+    for (let i = chunks; i < (previous && Number(previous.chunks) || 0); i++) {
+      await store.delete(media + ':' + year + ':chunk:' + i);
+    }
+    await store.setJSON(media + ':' + year + ':meta', { chunks, count: items.length, updatedAt });
   }
   await store.setJSON(media + ':ready', {
     ready: true, updatedAt: new Date().toISOString(), totalFiles: files.length
