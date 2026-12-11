@@ -2779,7 +2779,8 @@ async function loadDropboxCatalog(force=false) {
    const cachedYears=new Map(), missingYears=[];
    for(let year=2014;year<=2026;year++){
     const items=await dbxCacheGet(media,year).catch(()=>null);
-    if(Array.isArray(items))cachedYears.set(year,items);else missingYears.push(year);
+    // En modo forzado, vuelve a consultar el año actual: Dropbox puede seguir recibiendo archivos después de la primera caché.
+    if(Array.isArray(items) && !(force && year === new Date().getFullYear())) cachedYears.set(year,items); else missingYears.push(year);
    }
    // Solo consulta la raíz de Dropbox si falta al menos un año en la caché.
    const yearFolders=new Map();
@@ -5629,7 +5630,7 @@ function showUpdatesView() {
     if (UPD.mode !== currentMode) { UPD.mode = currentMode; UPD.links = new Set(); UPD.openM.clear(); UPD.openF.clear(); if (!UPD.openM.size) { const g2 = updGroups(UPD.year); for (let m = 12; m >= 1; m--) if (g2[m]) { UPD.openM.add(m); break; } } }
     updRender(); window.scrollTo(0, 0); updLoadLinks();
     if (currentCatalogSource === 'dropbox') {
-        loadDropboxCatalog(false).then(() => {
+        loadDropboxCatalog(true).then(() => {
             if (!UPD.openM.size) { const g = updGroups(UPD.year); for (let m = 12; m >= 1; m--) if (g[m]) { UPD.openM.add(m); break; } }
             updRender();
         }).catch(e => { console.error('Updates Dropbox:', e); updStatus('No se pudieron cargar los archivos de Dropbox: ' + e.message); });
