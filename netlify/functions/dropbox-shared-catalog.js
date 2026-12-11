@@ -25,7 +25,7 @@ async function isAdmin(event) {
 
 let storePromise;
 async function catalogStore() {
-  if (!storePromise) storePromise = import('@netlify/blobs').then(({ getStore }) => getStore('vipremixestools-dropbox-catalog'));
+  if (!storePromise) storePromise = import('@netlify/blobs').then(({ getStore }) => getStore({ name: 'vipremixestools-dropbox-catalog', consistency: 'strong' }));
   return storePromise;
 }
 
@@ -37,13 +37,20 @@ exports.handler = async event => {
       const year = Number(q.year);
       if (!Number.isInteger(year) || year < 2014 || year > 2026) return reply(400, { error: 'Año inválido.' });
       const store = await catalogStore();
-      const saved = await store.get(media + ':' + year, { type: 'json' });
-      return reply(200, { media, year, items: saved && Array.isArray(saved.items) ? saved.items : null, updatedAt: saved && saved.updatedAt || null });
+      const ready = await store.get(media + ':ready', { type: 'json', consistency: 'strong' });
+      if (!ready || ready.ready !== true) return reply(200, { media, year, items: null, ready: false });
+      const saved = await store.get(media + ':' + year, { type: 'json', consistency: 'strong' });
+      return reply(200, { media, year, items: saved && Array.isArray(saved.items) ? saved.items : null, ready: true, updatedAt: saved && saved.updatedAt || null });
     }
     if (event.httpMethod === 'POST') {
       if (!(await isAdmin(event))) return reply(403, { error: 'Solo el administrador puede actualizar el catálogo compartido.' });
       const body = JSON.parse(event.body || '{}');
       const media = String(body.media || 'audio').toLowerCase() === 'video' ? 'video' : 'audio';
+      const store = await catalogStore();
+      if (body.action === 'publish-ready') {
+        await store.setJSON(media + ':ready', { ready: true, updatedAt: new Date().toISOString() });
+        return reply(200, { ok: true, media, ready: true });
+      }
       const year = Number(body.year);
       const items = body.items;
       if (!Number.isInteger(year) || year < 2014 || year > 2026) return reply(400, { error: 'Año inválido.' });
@@ -54,7 +61,6 @@ exports.handler = async event => {
           return reply(400, { error: 'El catálogo contiene una ruta fuera del año autorizado.' });
         }
       }
-      const store = await catalogStore();
       await store.setJSON(media + ':' + year, { items, updatedAt: new Date().toISOString() });
       return reply(200, { ok: true, media, year, count: items.length });
     }
