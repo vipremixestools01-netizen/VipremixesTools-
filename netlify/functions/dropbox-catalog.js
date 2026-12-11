@@ -53,13 +53,15 @@ exports.handler = async event => {
       return reply(200, { url: result.link, expires_in: 14400 });
     }
     if (action !== 'list') return reply(400, { error: 'Acción no válida.' });
-    let result = await dbx('/files/list_folder', token, { path: '', recursive: true, include_deleted: false, include_non_downloadable_files: false, limit: 2000 });
-    let entries = result.entries || [];
-    while (result.has_more) {
-      result = await dbx('/files/list_folder/continue', token, { cursor: result.cursor });
-      entries = entries.concat(result.entries || []);
-      if (entries.length > 50000) break;
+    // Una sola página por invocación para evitar 504 en bibliotecas grandes.
+    const cursor = String(event.queryStringParameters?.cursor || body.cursor || '');
+    let result;
+    if (cursor) {
+      result = await dbx('/files/list_folder/continue', token, { cursor });
+    } else {
+      result = await dbx('/files/list_folder', token, { path: '', recursive: true, include_deleted: false, include_non_downloadable_files: false, limit: 200 });
     }
+    const entries = result.entries || [];
     const monthNames = { january:1, jan:1, febrero:2, february:2, feb:2, marzo:3, march:3, mar:3, abril:4, april:4, apr:4, mayo:5, may:5, junio:6, june:6, jun:6, julio:7, july:7, jul:7, agosto:8, august:8, aug:8, septiembre:9, setiembre:9, september:9, sep:9, octubre:10, october:10, oct:10, noviembre:11, november:11, nov:11, diciembre:12, december:12, dec:12 };
     const items = entries.filter(x => x['.tag'] === 'file').map(x => {
       const ext = extOf(x.name), parts = String(x.path_display || x.path_lower || '').split('/').filter(Boolean);
@@ -73,7 +75,7 @@ exports.handler = async event => {
       const genrePart = parts.find((p, i) => i !== yi && !(yi >= 0 && i === yi + 1 && month) && !/^20\\d{2}$/.test(p));
       return { id: x.id, path: x.path_lower, name: x.name, label: x.name.replace(/\\.[^.]+$/, ''), ext, size: x.size || 0, modified: x.server_modified || '', genre: genrePart || 'Dropbox', year, month, video: VIDEO.has(ext) };
     }).filter(x => x.ext && ['mp3','wav','m4a','aac','flac','ogg','mp4','mov','m4v','webm','avi','mkv'].includes(x.ext));
-    return reply(200, { total: items.length, items });
+    return reply(200, { total: items.length, items, has_more: !!result.has_more, cursor: result.has_more ? result.cursor : null });
   } catch (e) {
     console.error('[dropbox-catalog]', e.message);
     return reply(502, { error: e.message || 'No se pudo consultar Dropbox.' });
