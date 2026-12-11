@@ -2093,7 +2093,7 @@ function filterByDj(name) {
             try{const url=await signedUrl(t.path,3600);if(currentMode==='video'){openVideoModal(url,t);return;}audioPlayer.pause();currentPlayingId=t.id;currentPlayingIndex=null;const old=audioPlayer.dataset.blobUrl;audioPlayer.dataset.blob='';audioPlayer.dataset.blobUrl='';if(old)URL.revokeObjectURL(old);audioPlayer.src=url;await audioPlayer.play();isPlaying=true;playerTrackTitle.textContent=t.title;playerTrackArtist.textContent='Dropbox · '+t.genre;updatePlayPauseUI();renderTracksTable();}catch(e){alert('No se pudo reproducir desde Dropbox: '+e.message);}
         }
         async function downloadDropboxTrack(id){
-            const t=dropboxRemixes.find(x=>x.id===id);if(!t)return;if(!currentUser){openLoginModal();return;}if(!(await verifyMembershipServer())){openPaywallModal();return;}
+            const t=currentDropboxTracks().find(x=>x.id===id);if(!t)return;if(!currentUser){openLoginModal();return;}if(!(await verifyMembershipServer())){openPaywallModal();return;}
             try{const url=await signedUrl(t.path,120,{download:t.title+'.'+t.ext});const a=document.createElement('a');a.href=url;a.download=t.title+'.'+t.ext;document.body.appendChild(a);a.click();a.remove();}catch(e){alert('No se pudo descargar desde Dropbox: '+e.message);}
         }
 
