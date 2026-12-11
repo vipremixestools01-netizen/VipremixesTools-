@@ -5490,7 +5490,8 @@ function downloadCurrent() {
  ov.addEventListener('pointerup', e => endDrag(e, true));
  ov.addEventListener('pointercancel', e => endDrag(e, false));
 
- function loop() { draw(); raf = audioPlayer.paused ? 0 : requestAnimationFrame(loop); }
+ let lastWaveFrame = 0;
+ function loop(ts) { if (!lastWaveFrame || ts - lastWaveFrame >= 40) { draw(); lastWaveFrame = ts; } raf = audioPlayer.paused ? 0 : requestAnimationFrame(loop); }
  audioPlayer.addEventListener('loadstart', () => { if (currentPlayingId !== null && currentPlayingId !== loadedId) loadFor(currentPlayingId); });
  audioPlayer.addEventListener('play', () => { foot.classList.add('vp-playing'); if (currentPlayingId !== null && currentPlayingId !== loadedId) loadFor(currentPlayingId); if (!raf) raf = requestAnimationFrame(loop); });
  audioPlayer.addEventListener('playing', () => { if (!raf) raf = requestAnimationFrame(loop); });
