@@ -27,7 +27,7 @@ async function accessToken() {
   const form = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refresh });
   const r = await fetch('https://api.dropbox.com/oauth2/token', { method: 'POST', headers: { Authorization: 'Basic ' + basic, 'Content-Type': 'application/x-www-form-urlencoded' }, body: form.toString() });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.access_token) throw new Error('Dropbox rechazó la renovación de acceso (' + r.status + ').');
+  if (!r.ok || !j.access_token) { const reason = [j.error, j.error_description].filter(Boolean).join(': '); throw new Error('Dropbox OAuth (' + r.status + ')' + (reason ? ': ' + reason : ': respuesta sin detalle') + '. Revisa que DROPBOX_APP_KEY, DROPBOX_APP_SECRET y DROPBOX_REFRESH_TOKEN pertenezcan a la misma app de Dropbox.'); }
   cachedToken = j.access_token; tokenExpires = Date.now() + (Number(j.expires_in) || 14400) * 1000;
   return cachedToken;
 }
