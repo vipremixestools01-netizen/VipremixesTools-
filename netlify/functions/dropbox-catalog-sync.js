@@ -1,0 +1,143 @@
+// Scheduled Dropbox catalog synchronization.
+// Runs hourly on Netlify. Visitors read the shared snapshots; they never scan Dropbox.
+const { getStore } = require('@netlify/blobs');
+
+const YEARS = Array.from({ length: 13 }, (_, i) => 2014 + i);
+const ROOTS = {
+  audio: '/vipremixestools.com/Audio',
+  video: '/vipremixestools.com/Video'
+};
+const VIDEO_EXT = new Set(['mp4','mov','m4v','webm','avi','mkv','mpeg','mpg','m2v','3gp','ts','mts','m2ts','vob','wmv','flv','ogv']);
+const AUDIO_EXT = new Set(['mp3','wav','m4a','aac','flac','ogg']);
+const MONTHS = {
+  enero:1, ene:1, january:1, jan:1, febrero:2, february:2, feb:2,
+  marzo:3, march:3, mar:3, abril:4, abr:4, april:4, apr:4,
+  mayo:5, may:5, junio:6, jun:6, june:6, julio:7, jul:7, july:7,
+  agosto:8, ago:8, august:8, aug:8, septiembre:9, setiembre:9,
+  sept:9, sep:9, september:9, octubre:10, oct:10, october:10,
+  noviembre:11, nov:11, november:11, diciembre:12, dic:12, dec:12, december:12
+};
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function getAccessToken() {
+  const key = (process.env.DROPBOX_APP_KEY || '').trim();
+  const secret = (process.env.DROPBOX_APP_SECRET || '').trim();
+  const refresh = (process.env.DROPBOX_REFRESH_TOKEN || '').trim();
+  if (!key || !secret || !refresh) throw new Error('Faltan DROPBOX_APP_KEY, DROPBOX_APP_SECRET o DROPBOX_REFRESH_TOKEN en Netlify.');
+  const basic = Buffer.from(key + ':' + secret).toString('base64');
+  const form = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refresh });
+  const response = await fetch('https://api.dropbox.com/oauth2/token', {
+    method: 'POST',
+    headers: { Authorization: 'Basic ' + basic, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: form.toString()
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.access_token) {
+    throw new Error('Dropbox OAuth ' + response.status + ': ' + (data.error_description || data.error || 'No se pudo renovar el token.'));
+  }
+  return data.access_token;
+}
+
+async function dropboxPost(path, token, body) {
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const response = await fetch('https://api.dropboxapi.com/2' + path, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (response.ok) return data;
+    if ((response.status === 429 || response.status >= 500) && attempt < 3) {
+      const wait = Math.min(15000, Math.max(1000, Number(response.headers.get('retry-after')) * 1000 || (attempt + 1) * 2000));
+      await sleep(wait);
+      continue;
+    }
+    throw new Error('Dropbox API ' + response.status + ': ' + (data.error_summary || data.error || 'Error desconocido'));
+  }
+}
+
+async function listAllFiles(root, token) {
+  let page = await dropboxPost('/files/list_folder', token, {
+    path: root, recursive: true, include_deleted: false,
+    include_non_downloadable_files: false, limit: 2000
+  });
+  const files = [];
+  let pages = 0;
+  while (true) {
+    pages++;
+    for (const entry of page.entries || []) {
+      if (entry['.tag'] === 'file') files.push(entry);
+    }
+    if (!page.has_more) break;
+    if (!page.cursor) throw new Error('Dropbox indicó más resultados, pero no entregó cursor.');
+    page = await dropboxPost('/files/list_folder/continue', token, { cursor: page.cursor });
+    if (pages > 200) throw new Error('Se alcanzó el límite de seguridad de páginas de Dropbox.');
+  }
+  return files;
+}
+
+function monthFromFolder(value) {
+  const raw = String(value || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+  const numeric = raw.match(/(?:^|[^0-9])(0?[1-9]|1[0-2])(?:[^0-9]|$)/);
+  if (numeric) return Number(numeric[1]);
+  for (const [name, number] of Object.entries(MONTHS)) {
+    if (new RegExp('(?:^|[^a-z])' + name + '(?:$|[^a-z])', 'i').test(raw)) return number;
+  }
+  return 0;
+}
+
+function normalizeFile(file, media) {
+  const name = String(file.name || '');
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  if (!(media === 'video' ? VIDEO_EXT : AUDIO_EXT).has(ext)) return null;
+  const parts = String(file.path_display || file.path_lower || '').split('/').filter(Boolean);
+  const yearIndex = parts.findIndex(part => /^20\\d{2}$/.test(part));
+  if (yearIndex < 0) return null;
+  const year = Number(parts[yearIndex]);
+  if (!YEARS.includes(year)) return null;
+  const folderParts = parts.slice(yearIndex + 1, -1);
+  const month = folderParts.map(monthFromFolder).find(Boolean) || 0;
+  const genre = folderParts.find(part => !monthFromFolder(part)) || (media === 'video' ? 'Video' : 'Audio');
+  return {
+    id: file.id, path: file.path_lower || file.path_display, name,
+    label: name.replace(/\\.[^.]+$/, ''), ext, size: file.size || 0,
+    modified: file.server_modified || '', genre, year: String(year), month,
+    video: media === 'video'
+  };
+}
+
+async function syncMedia(media, token, store) {
+  const root = ROOTS[media];
+  const files = await listAllFiles(root, token);
+  const byYear = new Map(YEARS.map(year => [year, []]));
+  for (const file of files) {
+    const item = normalizeFile(file, media);
+    if (item) byYear.get(Number(item.year)).push(item);
+  }
+  for (const year of YEARS) {
+    const items = byYear.get(year);
+    if (items.length > 15000) throw new Error(media + ' ' + year + ' supera el límite seguro de 15,000 archivos; no se publicó el catálogo.');
+    await store.setJSON(media + ':' + year, { items, updatedAt: new Date().toISOString() });
+  }
+  await store.setJSON(media + ':ready', {
+    ready: true, updatedAt: new Date().toISOString(), totalFiles: files.length
+  });
+  return { media, scanned: files.length, years: YEARS.length };
+}
+
+exports.config = { schedule: '@hourly' };
+
+exports.handler = async () => {
+  const startedAt = Date.now();
+  try {
+    const token = await getAccessToken();
+    const store = getStore({ name: 'vipremixestools-dropbox-catalog', consistency: 'strong' });
+    const audio = await syncMedia('audio', token, store);
+    const video = await syncMedia('video', token, store);
+    console.log('[dropbox-catalog-sync] Complete', JSON.stringify({ audio, video, durationMs: Date.now() - startedAt }));
+    return { statusCode: 200, body: JSON.stringify({ ok: true, audio, video }) };
+  } catch (error) {
+    console.error('[dropbox-catalog-sync] Failed:', error && error.message || error);
+    return { statusCode: 500, body: JSON.stringify({ ok: false, error: error && error.message || 'Sync failed' }) };
+  }
+};
