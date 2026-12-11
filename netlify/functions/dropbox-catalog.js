@@ -34,7 +34,12 @@ async function accessToken() {
 async function dbx(path, token, body) {
   const r = await fetch('https://api.dropboxapi.com/2' + path, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error((j.error_summary || 'Dropbox API error').slice(0, 220));
+  if (!r.ok) {
+    const err = new Error((j.error_summary || j.error || 'Dropbox API error').slice(0, 220));
+    err.dropboxStatus = r.status;
+    err.retryAfter = r.headers.get('retry-after') || '';
+    throw err;
+  }
   return j;
 }
 const extOf = name => (String(name).split('.').pop() || '').toLowerCase();
@@ -92,7 +97,12 @@ exports.handler = async event => {
     }).filter(x => x.ext && Number(x.year) >= 2014 && Number(x.year) <= 2026 && (media === 'video' ? VIDEO.has(x.ext) : ['mp3','wav','m4a','aac','flac','ogg'].includes(x.ext)));
     return reply(200, { media, root, total: items.length, items, folders: folderPaths, has_more: !!result.has_more, cursor: result.has_more ? result.cursor : null });
   } catch (e) {
-    console.error('[dropbox-catalog]', e.message);
-    return reply(502, { error: e.message || 'No se pudo consultar Dropbox.' });
+    console.error('[dropbox-catalog]', e.message, e.dropboxStatus || '');
+    const status = Number(e.dropboxStatus) || 502;
+    return reply(status >= 400 && status < 600 ? status : 502, {
+      error: e.message || 'No se pudo consultar Dropbox.',
+      dropbox_status: e.dropboxStatus || null,
+      retry_after: e.retryAfter || null
+    });
   }
 };
