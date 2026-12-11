@@ -2678,6 +2678,8 @@ function filterByDj(name) {
         function logoutUser() {
             currentUser = null;
             isAdmin = false;
+            if (typeof applyCatalogSourcePermission === 'function') applyCatalogSourcePermission();
+            if (typeof switchCatalogSource === 'function') switchCatalogSource('dropbox');
             localStorage.removeItem('vip_is_admin');
             localStorage.removeItem('vip_current_user');
             updateAuthHeader();
