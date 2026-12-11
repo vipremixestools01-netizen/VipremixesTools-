@@ -2862,7 +2862,7 @@ async function loadTracks() {
     safeRun('Barra de géneros', renderPortalsSidebar);
     safeRun('Contadores', updateSummaryCounts);
     safeRun('Registro de DJs', () => buildDjRegistry(allRemixes));
-    if(currentCatalogSource==='dropbox'){try{await loadDropboxCatalog(true);}catch(_){}safeRun('Tabla Dropbox',renderTracksTable);}
+    if(currentCatalogSource==='dropbox'){try{await loadDropboxCatalog(false);}catch(_){}safeRun('Tabla Dropbox',renderTracksTable);}
 }
 
 async function loadSession() {
