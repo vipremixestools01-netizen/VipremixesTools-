@@ -40,6 +40,7 @@ async function dbx(path, token, body) {
 const extOf = name => (String(name).split('.').pop() || '').toLowerCase();
 const VIDEO = new Set(['mp4','mov','m4v','webm','avi','mkv']);
 const AUDIO_ROOT = '/vipremixestools.com/Audio';
+const VIDEO_ROOT = '/vipremixestools.com/Video';
 exports.handler = async event => {
   if (!['GET','POST'].includes(event.httpMethod)) return reply(405, { error: 'Método no permitido.' });
   try {
@@ -56,8 +57,10 @@ exports.handler = async event => {
     if (action !== 'list') return reply(400, { error: 'Acción no válida.' });
     // Una llamada por carpeta/página: evita que Dropbox escanee recursivamente todo el árbol en una sola petición.
     const cursor = String(event.queryStringParameters?.cursor || body.cursor || '');
-    const folderPath = String(event.queryStringParameters?.path || body.path || AUDIO_ROOT);
-    if (folderPath.toLowerCase() !== AUDIO_ROOT.toLowerCase() && !folderPath.toLowerCase().startsWith(AUDIO_ROOT.toLowerCase() + '/')) return reply(400, { error: 'El lector solo puede acceder a vipremixestools.com/Audio.' });
+    const media = String(event.queryStringParameters?.media || body.media || 'audio').toLowerCase() === 'video' ? 'video' : 'audio';
+    const root = media === 'video' ? VIDEO_ROOT : AUDIO_ROOT;
+    const folderPath = String(event.queryStringParameters?.path || body.path || root);
+    if (folderPath.toLowerCase() !== root.toLowerCase() && !folderPath.toLowerCase().startsWith(root.toLowerCase() + '/')) return reply(400, { error: 'Ruta fuera de la carpeta '+root+'.' });
     let result;
     if (cursor) {
       result = await dbx('/files/list_folder/continue', token, { cursor });
@@ -79,8 +82,8 @@ exports.handler = async event => {
       const folderParts = parts.slice(0, -1);
       const genrePart = yi >= 0 ? (folderParts[yi + 2] || 'Audio') : 'Audio';
       return { id: x.id, path: x.path_lower, name: x.name, label: x.name.replace(/\.[^.]+$/, ''), ext, size: x.size || 0, modified: x.server_modified || '', genre: genrePart || 'Dropbox', year, month, video: VIDEO.has(ext) };
-    }).filter(x => x.ext && Number(x.year) >= 2014 && Number(x.year) <= 2026 && ['mp3','wav','m4a','aac','flac','ogg'].includes(x.ext));
-    return reply(200, { total: items.length, items, folders: folderPaths, has_more: !!result.has_more, cursor: result.has_more ? result.cursor : null });
+    }).filter(x => x.ext && Number(x.year) >= 2014 && Number(x.year) <= 2026 && (media === 'video' ? VIDEO.has(x.ext) : ['mp3','wav','m4a','aac','flac','ogg'].includes(x.ext)));
+    return reply(200, { media, root, total: items.length, items, folders: folderPaths, has_more: !!result.has_more, cursor: result.has_more ? result.cursor : null });
   } catch (e) {
     console.error('[dropbox-catalog]', e.message);
     return reply(502, { error: e.message || 'No se pudo consultar Dropbox.' });
