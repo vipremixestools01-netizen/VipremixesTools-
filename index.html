@@ -2785,16 +2785,8 @@ async function loadDropboxCatalog(force=false) {
     const r=await fetch('/.netlify/functions/dropbox-shared-catalog?media='+media+'&year='+year,{cache:'no-store'});
     if(!r.ok)return null;const j=await r.json().catch(()=>null);return j&&Array.isArray(j.items)?j.items:null;
    };
-   // El administrador también debe reutilizar primero el catálogo compartido.
-   // Así no vuelve a recorrer Dropbox cada vez que abre la web.
-   const publishedYears=await Promise.all(years.map(async year=>({year,items:await sharedGet(year)})));
-   if(publishedYears.every(entry=>Array.isArray(entry.items)) && publishedYears.some(entry=>entry.items.length>0)){
-    const restored=publishedYears.flatMap(entry=>toTracks(entry.items));
-    if(media==='video')dropboxVideoRemixes=restored;else dropboxAudioRemixes=restored;
-    if(media==='video')dropboxVideoLoaded=true;else dropboxAudioLoaded=true;
-    if(status)status.textContent=restored.length.toLocaleString('es-DO')+' elementos restaurados desde el catálogo compartido.';
-    return restored;
-   }
+   // El administrador usa primero su caché local ya restaurada y vuelve a publicar
+   // cada año en el catálogo compartido. No se confía en snapshots parciales antiguos.
    const sharedPut=async(year,items)=>{
     if(!isAdmin || !headers.Authorization)return false;
     const uploadId='pub_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);
