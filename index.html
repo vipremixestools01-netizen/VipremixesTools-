@@ -2745,7 +2745,7 @@ async function loadDropboxCatalog(force=false) {
     const year=Number(x.year)||0,month=Number(x.month)||0,t={id:'dbx:'+x.id,source:'dropbox',title:x.label||x.name||'Sin título',artist:'',remixer:'',portal:'',genre:x.genre||'Dropbox',bpm:null,date:'',path:'dropbox:'+x.path,ext:(x.ext||'mp3').toLowerCase(),fileSize:Number(x.size)||0,musicalKey:'',camelotKey:'',duration:null,keyStatus:'pending',rating:'',ratingStatus:'',popularity:0,releaseDate:'',popStatus:'',popMatched:'',catalogVersion:'',updYear:year,updMonth:month,updName:'',coverUrl:DEFAULT_COVER,isVip:true,isFavorite:false,dropboxName:x.name||''};
     t._searchText=normalizeText([t.title,t.genre,t.dropboxName,year,month?MESES[month-1]:''].join(' '));return t;
    });
-   dropboxLoaded=true;if(status)status.textContent=dropboxRemixes.length?dropboxRemixes.length.toLocaleString('es-DO')+' archivos encontrados en Dropbox.':'Dropbox conectado; no se encontraron archivos compatibles.';
+   dropboxLoaded=true;if(status){status.textContent=dropboxRemixes.length?dropboxRemixes.length.toLocaleString('es-DO')+' archivos encontrados en Dropbox.':'Dropbox conectado; no se encontraron archivos compatibles.';if(isAdmin){let btn=document.getElementById('dropboxReconnectBtn');if(!btn){btn=document.createElement('button');btn.id='dropboxReconnectBtn';btn.type='button';btn.className='ml-2 underline font-semibold text-brand-crimson';btn.textContent='Reconectar Dropbox';btn.onclick=connectDropboxOAuth;status.appendChild(btn);}}}
    return dropboxRemixes;
   }catch(e){
    console.error('loadDropboxCatalog:',e);
