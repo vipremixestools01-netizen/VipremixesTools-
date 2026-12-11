@@ -24,10 +24,12 @@ async function isAdmin(event) {
   return !!(rows[0] && rows[0].is_admin);
 }
 
-let storePromise;
-async function catalogStore() {
-  if (!storePromise) storePromise = import('@netlify/blobs').then(({ getStore }) => getStore({ name: 'vipremixestools-dropbox-catalog', consistency: 'strong' }));
-  return storePromise;
+async function catalogStore(event) {
+  // This function uses Netlify's Lambda-compatible handler format.
+  // Blobs must be connected to the current Lambda invocation before getStore().
+  const { connectLambda, getStore } = await import('@netlify/blobs');
+  connectLambda(event);
+  return getStore({ name: 'vipremixestools-dropbox-catalog', consistency: 'strong' });
 }
 
 exports.handler = async event => {
@@ -37,7 +39,7 @@ exports.handler = async event => {
       const media = String(q.media || 'audio').toLowerCase() === 'video' ? 'video' : 'audio';
       const year = Number(q.year);
       if (!Number.isInteger(year) || year < 2014 || year > 2026) return reply(400, { error: 'Año inválido.' });
-      const store = await catalogStore();
+      const store = await catalogStore(event);
       // No bloquees años ya publicados si la sincronización global aún no terminó.
       // Así los usuarios pueden ver el catálogo disponible mientras se completan otros años.
       const ready = await store.get(media + ':ready', { type: 'json', consistency: 'strong' });
@@ -58,7 +60,7 @@ exports.handler = async event => {
       if (!(await isAdmin(event))) return reply(403, { error: 'Solo el administrador puede actualizar el catálogo compartido.' });
       const body = JSON.parse(event.body || '{}');
       const media = String(body.media || 'audio').toLowerCase() === 'video' ? 'video' : 'audio';
-      const store = await catalogStore();
+      const store = await catalogStore(event);
       if (body.action === 'publish-chunk') {
         const year = Number(body.year), uploadId = String(body.uploadId || ''), index = Number(body.index), items = body.items;
         if (!Number.isInteger(year) || year < 2014 || year > 2026 || !/^[a-zA-Z0-9_-]{8,80}$/.test(uploadId) || !Number.isInteger(index) || index < 0 || !Array.isArray(items) || items.length > 500) return reply(400, { error: 'Bloque de publicación inválido.' });
