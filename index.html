@@ -2243,25 +2243,34 @@ function filterByDj(name) {
             const bd = document.getElementById('bannerDesc'); if (bd) bd.textContent = video ? 'Video remixes para DJs, organizados por género.' : 'Explorando las mejores versiones y herramientas exclusivas para DJs.';
         }
         function enterMode(mode) {
+            // Mostrar el catálogo inmediatamente; la conexión Dropbox nunca debe bloquear la entrada.
             currentMode = mode === 'video' ? 'video' : 'audio';
-            document.getElementById('landingView').classList.add('hidden');
+            const landing = document.getElementById('landingView');
+            const main = document.getElementById('mainViewContainer');
+            if (landing) landing.classList.add('hidden');
             ['mainViewContainer','membershipsViewContainer','adminDashboardView','djStudioView','updatesView'].forEach(id => {
-                const el = document.getElementById(id); if (el) el.classList.add('hidden');
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
             });
-            document.getElementById('mainViewContainer').classList.remove('hidden');
-            applyModeUI();
-            if(currentCatalogSource==='dropbox')loadDropboxCatalog().then(()=>{renderMonthFilter();renderRatingFilter();renderTypeFilter();renderPortalsSidebar();renderTracksTable();updateSummaryCounts();}).catch(()=>{});
-            window.scrollTo(0, 0);
-            requestAnimationFrame(() => {
-                try { resetFilters(); }
-                catch (err) {
+            if (main) main.classList.remove('hidden');
+            try { applyModeUI(); } catch (err) { console.error('Error al aplicar modo:', err); }
+            try { window.scrollTo(0, 0); } catch (_) {}
+            const showCatalog = () => {
+                try { resetFilters(); } catch (err) {
                     console.error('Error al entrar al catálogo:', err);
-                    // Mantener la vista principal visible aunque falle el reinicio de filtros.
-                    const main = document.getElementById('mainViewContainer');
                     if (main) main.classList.remove('hidden');
                     safeRun('Catálogo al entrar', renderTracksTable);
                 }
-            });
+                // Dropbox se restaura en segundo plano después de que Audio/Video ya esté visible.
+                if (currentCatalogSource === 'dropbox') {
+                    loadDropboxCatalog(false).then(() => {
+                        renderMonthFilter(); renderRatingFilter(); renderTypeFilter();
+                        renderPortalsSidebar(); renderTracksTable(); updateSummaryCounts();
+                    }).catch(err => console.error('No se pudo restaurar Dropbox:', err));
+                }
+            };
+            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(showCatalog);
+            else setTimeout(showCatalog, 0);
         }
         function showLanding() {
             closeVideoModal();
