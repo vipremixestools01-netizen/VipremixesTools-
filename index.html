@@ -2793,7 +2793,7 @@ async function loadDropboxCatalog(force=false) {
       }while(cursor);
      }
      // Solo marca el año como terminado cuando se guardaron todos sus archivos.
-     await dbxCachePut(media,year,yearItems);
+     await dbxCachePut(media,year,yearItems).catch(e=>console.warn('No se pudo guardar en caché el año '+year+':',e));
     } else if(status) status.textContent='Restaurando año '+year+' guardado…';
     const yearTracks=toTracks(yearItems);
     if(media==='video')dropboxVideoRemixes.push(...yearTracks);else dropboxAudioRemixes.push(...yearTracks);
