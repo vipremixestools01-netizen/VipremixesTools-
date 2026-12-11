@@ -2763,7 +2763,16 @@ async function connectDropboxOAuth(){
 async function loadDropboxCatalog(force=false) {
  const media=currentMode==='video'?'video':'audio', root='/vipremixestools.com/'+(media==='video'?'Video':'Audio');
  const loaded=media==='video'?dropboxVideoLoaded:dropboxAudioLoaded, loading=media==='video'?dropboxVideoLoading:dropboxAudioLoading;
- if(loading)return loading;if(loaded&&!force)return currentDropboxTracks();
+ if(loading)return loading;
+ // No reutilizar un estado "loaded" vacío: puede dejar el catálogo en blanco tras un intento fallido.
+ if(loaded&&!force&&currentDropboxTracks().length){
+  const readyStatus=document.getElementById('dropboxCatalogStatus');
+  if(readyStatus&&isAdmin)readyStatus.textContent=currentDropboxTracks().length.toLocaleString('es-DO')+' elementos cargados desde Dropbox.';
+  return currentDropboxTracks();
+ }
+ if(loaded&&!currentDropboxTracks().length){
+  if(media==='video')dropboxVideoLoaded=false;else dropboxAudioLoaded=false;
+ }
  const task=(async()=>{
   const status=document.getElementById('dropboxCatalogStatus');
   if(status && isAdmin){status.classList.remove('hidden');status.textContent='Restaurando catálogo compartido · '+(media==='video'?'Video':'Audio')+'…';}
