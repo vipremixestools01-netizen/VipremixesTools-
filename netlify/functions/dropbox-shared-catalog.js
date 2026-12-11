@@ -2,6 +2,7 @@
 // only the verified site administrator may publish completed year snapshots.
 const SUPABASE_URL = 'https://' + 'hcyuwwwwwdqzxjrfqcyf' + '.supabase' + '.co';
 const SUPABASE_KEY = 'sb_publishable_' + 'Y7FUvF1VdDsdbXPQpalQcA_djd2cIpU';
+const CHUNK_SIZE = 4000;
 const reply = (statusCode, body) => ({
   statusCode,
   headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=30, stale-while-revalidate=300' },
@@ -39,6 +40,16 @@ exports.handler = async event => {
       const store = await catalogStore();
       const ready = await store.get(media + ':ready', { type: 'json', consistency: 'strong' });
       if (!ready || ready.ready !== true) return reply(200, { media, year, items: null, ready: false });
+      const meta = await store.get(media + ':' + year + ':meta', { type: 'json', consistency: 'strong' });
+      if (meta && Number.isInteger(meta.chunks)) {
+        const parts = await Promise.all(Array.from({ length: meta.chunks }, (_, i) =>
+          store.get(media + ':' + year + ':chunk:' + i, { type: 'json', consistency: 'strong' })
+        ));
+        if (parts.some(part => !part || !Array.isArray(part.items))) {
+          return reply(200, { media, year, items: null, ready: false });
+        }
+        return reply(200, { media, year, items: parts.flatMap(part => part.items), ready: true, updatedAt: meta.updatedAt || null });
+      }
       const saved = await store.get(media + ':' + year, { type: 'json', consistency: 'strong' });
       return reply(200, { media, year, items: saved && Array.isArray(saved.items) ? saved.items : null, ready: true, updatedAt: saved && saved.updatedAt || null });
     }
@@ -54,15 +65,26 @@ exports.handler = async event => {
       const year = Number(body.year);
       const items = body.items;
       if (!Number.isInteger(year) || year < 2014 || year > 2026) return reply(400, { error: 'Año inválido.' });
-      if (!Array.isArray(items) || items.length > 15000) return reply(400, { error: 'Contenido de catálogo inválido.' });
+      if (!Array.isArray(items) || items.length > 100000) return reply(400, { error: 'Contenido de catálogo inválido.' });
       const root = '/vipremixestools.com/' + (media === 'video' ? 'Video' : 'Audio') + '/' + year;
       for (const item of items) {
         if (!item || typeof item.path !== 'string' || !item.path.toLowerCase().startsWith(root.toLowerCase() + '/')) {
           return reply(400, { error: 'El catálogo contiene una ruta fuera del año autorizado.' });
         }
       }
-      await store.setJSON(media + ':' + year, { items, updatedAt: new Date().toISOString() });
-      return reply(200, { ok: true, media, year, count: items.length });
+      const updatedAt = new Date().toISOString();
+      const chunks = Math.ceil(items.length / CHUNK_SIZE);
+      for (let i = 0; i < chunks; i++) {
+        await store.setJSON(media + ':' + year + ':chunk:' + i, {
+          items: items.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE), updatedAt
+        });
+      }
+      const previous = await store.get(media + ':' + year + ':meta', { type: 'json', consistency: 'strong' });
+      for (let i = chunks; i < (previous && Number(previous.chunks) || 0); i++) {
+        await store.delete(media + ':' + year + ':chunk:' + i);
+      }
+      await store.setJSON(media + ':' + year + ':meta', { chunks, count: items.length, updatedAt });
+      return reply(200, { ok: true, media, year, count: items.length, chunks });
     }
     return reply(405, { error: 'Método no permitido.' });
   } catch (error) {
