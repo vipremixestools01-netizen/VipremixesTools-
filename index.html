@@ -2736,6 +2736,9 @@ const DBX_CACHE_DB='vipremixestools_dropbox_cache_v1', DBX_CACHE_STORE='years';
 function dbxCacheOpen(){return new Promise((resolve,reject)=>{if(!('indexedDB' in window)){reject(new Error('Este navegador no permite guardar el progreso local.'));return;}const req=indexedDB.open(DBX_CACHE_DB,1);req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains(DBX_CACHE_STORE))req.result.createObjectStore(DBX_CACHE_STORE);};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
 async function dbxCacheGet(media,year){const db=await dbxCacheOpen();return new Promise((resolve,reject)=>{const tx=db.transaction(DBX_CACHE_STORE,'readonly'),req=tx.objectStore(DBX_CACHE_STORE).get(media+':'+year);req.onsuccess=()=>{db.close();resolve(req.result||null);};req.onerror=()=>{db.close();reject(req.error);};});}
 async function dbxCachePut(media,year,items){const db=await dbxCacheOpen();return new Promise((resolve,reject)=>{const tx=db.transaction(DBX_CACHE_STORE,'readwrite');tx.objectStore(DBX_CACHE_STORE).put(items,media+':'+year);tx.oncomplete=()=>{db.close();resolve(true);};tx.onerror=()=>{db.close();reject(tx.error);};tx.onabort=()=>{db.close();reject(tx.error);};});}
+async function dbxProgressGet(media,year){const db=await dbxCacheOpen();return new Promise((resolve,reject)=>{const tx=db.transaction(DBX_CACHE_STORE,'readonly'),req=tx.objectStore(DBX_CACHE_STORE).get('progress:'+media+':'+year);req.onsuccess=()=>{db.close();resolve(req.result||null);};req.onerror=()=>{db.close();reject(req.error);};});}
+async function dbxProgressPut(media,year,progress){const db=await dbxCacheOpen();return new Promise((resolve,reject)=>{const tx=db.transaction(DBX_CACHE_STORE,'readwrite');tx.objectStore(DBX_CACHE_STORE).put(progress,'progress:'+media+':'+year);tx.oncomplete=()=>{db.close();resolve(true);};tx.onerror=()=>{db.close();reject(tx.error);};tx.onabort=()=>{db.close();reject(tx.error);};});}
+async function dbxProgressDel(media,year){const db=await dbxCacheOpen();return new Promise((resolve,reject)=>{const tx=db.transaction(DBX_CACHE_STORE,'readwrite');tx.objectStore(DBX_CACHE_STORE).delete('progress:'+media+':'+year);tx.oncomplete=()=>{db.close();resolve(true);};tx.onerror=()=>{db.close();reject(tx.error);};tx.onabort=()=>{db.close();reject(tx.error);};});}
 async function dropboxApi(body) {
  const {data:{session}}=await sb.auth.getSession(); if(!session) throw new Error('Inicia sesión para acceder a Dropbox.');
  const r=await fetch('/.netlify/functions/dropbox-catalog',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify(body)});
@@ -2800,19 +2803,27 @@ async function loadDropboxCatalog(force=false) {
     let yearItems=cachedYears.get(year);
     if(!Array.isArray(yearItems)){
      const yearRoot=yearFolders.get(year);if(!yearRoot)continue;
-     const queue=[yearRoot];let folderIndex=0;yearItems=[];
-     if(status)status.textContent='Completando año pendiente '+year+' · '+(media==='video'?'videos':'audio')+'…';
+     // Reanuda desde la última carpeta/página guardada si Dropbox interrumpió un análisis anterior.
+     const savedProgress=await dbxProgressGet(media,year).catch(()=>null);
+     const queue=Array.isArray(savedProgress&&savedProgress.queue)&&savedProgress.queue.length?savedProgress.queue:[yearRoot];
+     let folderIndex=Number.isInteger(savedProgress&&savedProgress.folderIndex)?savedProgress.folderIndex:0;
+     let cursor=String(savedProgress&&savedProgress.cursor||'');
+     yearItems=Array.isArray(savedProgress&&savedProgress.items)?savedProgress.items:[];
+     if(status)status.textContent=(savedProgress?'Reanudando':'Completando')+' año '+year+' · '+(media==='video'?'videos':'audio')+'…';
      while(folderIndex<queue.length){
-      const folder=queue[folderIndex++];let cursor='';
-      do{
-       const page=await listFolderPage(folder,cursor);
-       yearItems.push(...(Array.isArray(page.items)?page.items:[]));
-       if(Array.isArray(page.folders))for(const path of page.folders)if(path.toLowerCase().startsWith(yearRoot.toLowerCase()+'/'))queue.push(path);
-       cursor=page.has_more&&page.cursor?page.cursor:'';
-      }while(cursor);
+      const folder=queue[folderIndex];
+      const page=await listFolderPage(folder,cursor);
+      yearItems.push(...(Array.isArray(page.items)?page.items:[]));
+      if(Array.isArray(page.folders))for(const path of page.folders)if(path.toLowerCase().startsWith(yearRoot.toLowerCase()+'/')&&!queue.includes(path))queue.push(path);
+      cursor=page.has_more&&page.cursor?page.cursor:'';
+      // Guarda cada página confirmada: si Dropbox devuelve usage_exceeded, no se pierde lo ya leído.
+      await dbxProgressPut(media,year,{queue,folderIndex,cursor,items:yearItems});
+      if(!cursor){folderIndex++;await dbxProgressPut(media,year,{queue,folderIndex,cursor:'',items:yearItems});}
+      if(status)status.textContent='Leyendo '+year+' · carpeta '+folderIndex+'/'+queue.length+' · '+yearItems.length.toLocaleString('es-DO')+' archivos…';
      }
-     // Solo marca el año como terminado cuando se guardaron todos sus archivos.
+     // El año solo pasa a caché definitiva cuando todas sus carpetas terminaron.
      await dbxCachePut(media,year,yearItems).catch(e=>console.warn('No se pudo guardar en caché el año '+year+':',e));
+     await dbxProgressDel(media,year).catch(()=>{});
     }
     const yearTracks=toTracks(yearItems);
     if(media==='video')dropboxVideoRemixes.push(...yearTracks);else dropboxAudioRemixes.push(...yearTracks);
