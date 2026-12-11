@@ -76,7 +76,7 @@ async function listAllFiles(root, token) {
 }
 
 function monthFromFolder(value) {
-  const raw = String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\\u036f]/g, '');
+  const raw = String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const numeric = raw.match(/(?:^|[^0-9])(0?[1-9]|1[0-2])(?:[^0-9]|$)/);
   if (numeric) return Number(numeric[1]);
   for (const [name, number] of Object.entries(MONTHS)) {
