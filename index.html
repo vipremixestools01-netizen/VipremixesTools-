@@ -2732,7 +2732,7 @@ function toggleFavorite(i) {
 }
 
 const TRACK_COLS = 'id,title,artist,remixer,portal,genre,bpm,created_at,storage_path,ext,file_size,musical_key,camelot_key,duration_seconds,key_analysis_status,rating,rating_status,cover_url,version,popularity,release_date,pop_status,pop_matched,update_year,update_month,update_name';
-let currentCatalogSource='supabase', dropboxAudioRemixes=[], dropboxVideoRemixes=[], dropboxAudioLoaded=false, dropboxVideoLoaded=false, dropboxAudioLoading=null, dropboxVideoLoading=null;
+let currentCatalogSource='dropbox', dropboxAudioRemixes=[], dropboxVideoRemixes=[], dropboxAudioLoaded=false, dropboxVideoLoaded=false, dropboxAudioLoading=null, dropboxVideoLoading=null;
 function currentDropboxTracks(){return currentMode==='video'?dropboxVideoRemixes:dropboxAudioRemixes;}
 // Guarda cada año completo en IndexedDB: al refrescar, los años terminados se reutilizan.
 const DBX_CACHE_DB='vipremixestools_dropbox_cache_v1', DBX_CACHE_STORE='years';
