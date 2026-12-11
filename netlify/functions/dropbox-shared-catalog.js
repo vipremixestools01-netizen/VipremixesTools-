@@ -29,7 +29,7 @@ async function catalogStore(event) {
   // Blobs must be connected to the current Lambda invocation before getStore().
   const { connectLambda, getStore } = await import('@netlify/blobs');
   connectLambda(event);
-  return getStore({ name: 'vipremixestools-dropbox-catalog', consistency: 'strong' });
+  return getStore({ name: 'vipremixestools-dropbox-catalog', consistency: 'eventual' });
 }
 
 exports.handler = async event => {
@@ -42,18 +42,18 @@ exports.handler = async event => {
       const store = await catalogStore(event);
       // No bloquees años ya publicados si la sincronización global aún no terminó.
       // Así los usuarios pueden ver el catálogo disponible mientras se completan otros años.
-      const ready = await store.get(media + ':ready', { type: 'json', consistency: 'strong' });
-      const meta = await store.get(media + ':' + year + ':meta', { type: 'json', consistency: 'strong' });
+      const ready = await store.get(media + ':ready', { type: 'json', consistency: 'eventual' });
+      const meta = await store.get(media + ':' + year + ':meta', { type: 'json', consistency: 'eventual' });
       if (meta && Number.isInteger(meta.chunks)) {
         const parts = await Promise.all(Array.from({ length: meta.chunks }, (_, i) =>
-          store.get(media + ':' + year + ':chunk:' + i, { type: 'json', consistency: 'strong' })
+          store.get(media + ':' + year + ':chunk:' + i, { type: 'json', consistency: 'eventual' })
         ));
         if (parts.some(part => !part || !Array.isArray(part.items))) {
           return reply(200, { media, year, items: null, ready: false });
         }
         return reply(200, { media, year, items: parts.flatMap(part => part.items), ready: !!(ready && ready.ready), updatedAt: meta.updatedAt || null });
       }
-      const saved = await store.get(media + ':' + year, { type: 'json', consistency: 'strong' });
+      const saved = await store.get(media + ':' + year, { type: 'json', consistency: 'eventual' });
       return reply(200, { media, year, items: saved && Array.isArray(saved.items) ? saved.items : null, ready: !!(ready && ready.ready) || !!(saved && Array.isArray(saved.items)), updatedAt: saved && saved.updatedAt || null });
     }
     if (event.httpMethod === 'POST') {
@@ -72,12 +72,12 @@ exports.handler = async event => {
       if (body.action === 'publish-finalize') {
         const year = Number(body.year), uploadId = String(body.uploadId || ''), count = Number(body.count), chunks = Number(body.chunks);
         if (!Number.isInteger(year) || year < 2014 || year > 2026 || !/^[a-zA-Z0-9_-]{8,80}$/.test(uploadId) || !Number.isInteger(count) || count < 0 || !Number.isInteger(chunks) || chunks < 0 || chunks > 300) return reply(400, { error: 'Finalización inválida.' });
-        const staged = await Promise.all(Array.from({ length: chunks }, (_, i) => store.get(media + ':' + year + ':stage:' + uploadId + ':' + i, { type: 'json', consistency: 'strong' })));
+        const staged = await Promise.all(Array.from({ length: chunks }, (_, i) => store.get(media + ':' + year + ':stage:' + uploadId + ':' + i, { type: 'json', consistency: 'eventual' })));
         if (staged.some(x => !x || !Array.isArray(x.items)) || staged.reduce((n, x) => n + x.items.length, 0) !== count) return reply(409, { error: 'Faltan bloques; no se publicó el año.' });
         const updatedAt = new Date().toISOString(), canonicalChunks = Math.ceil(count / CHUNK_SIZE);
         const all = staged.flatMap(x => x.items);
         for (let i = 0; i < canonicalChunks; i++) await store.setJSON(media + ':' + year + ':chunk:' + i, { items: all.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE), updatedAt });
-        const previous = await store.get(media + ':' + year + ':meta', { type: 'json', consistency: 'strong' });
+        const previous = await store.get(media + ':' + year + ':meta', { type: 'json', consistency: 'eventual' });
         for (let i = canonicalChunks; i < (previous && Number(previous.chunks) || 0); i++) await store.delete(media + ':' + year + ':chunk:' + i);
         await store.setJSON(media + ':' + year + ':meta', { chunks: canonicalChunks, count, updatedAt });
         for (let i = 0; i < chunks; i++) await store.delete(media + ':' + year + ':stage:' + uploadId + ':' + i);
@@ -104,7 +104,7 @@ exports.handler = async event => {
           items: items.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE), updatedAt
         });
       }
-      const previous = await store.get(media + ':' + year + ':meta', { type: 'json', consistency: 'strong' });
+      const previous = await store.get(media + ':' + year + ':meta', { type: 'json', consistency: 'eventual' });
       for (let i = chunks; i < (previous && Number(previous.chunks) || 0); i++) {
         await store.delete(media + ':' + year + ':chunk:' + i);
       }
