@@ -24,6 +24,15 @@ async function isAdmin(event) {
   return !!(rows[0] && rows[0].is_admin);
 }
 
+async function getJsonWithRetry(store, key, attempts = 6) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const value = await store.get(key, { type: 'json', consistency: 'eventual' });
+    if (value !== null && value !== undefined) return value;
+    if (attempt < attempts - 1) await new Promise(resolve => setTimeout(resolve, 200 * (attempt + 1)));
+  }
+  return null;
+}
+
 async function catalogStore(event) {
   // This function uses Netlify's Lambda-compatible handler format.
   // Blobs must be connected to the current Lambda invocation before getStore().
@@ -46,7 +55,7 @@ exports.handler = async event => {
       const meta = await store.get(media + ':' + year + ':meta', { type: 'json', consistency: 'eventual' });
       if (meta && Number.isInteger(meta.chunks)) {
         const parts = await Promise.all(Array.from({ length: meta.chunks }, (_, i) =>
-          store.get(media + ':' + year + ':chunk:' + i, { type: 'json', consistency: 'eventual' })
+          getJsonWithRetry(store, media + ':' + year + ':chunk:' + i)
         ));
         if (parts.some(part => !part || !Array.isArray(part.items))) {
           return reply(200, { media, year, items: null, ready: false });
@@ -72,7 +81,7 @@ exports.handler = async event => {
       if (body.action === 'publish-finalize') {
         const year = Number(body.year), uploadId = String(body.uploadId || ''), count = Number(body.count), chunks = Number(body.chunks);
         if (!Number.isInteger(year) || year < 2014 || year > 2026 || !/^[a-zA-Z0-9_-]{8,80}$/.test(uploadId) || !Number.isInteger(count) || count < 0 || !Number.isInteger(chunks) || chunks < 0 || chunks > 300) return reply(400, { error: 'Finalización inválida.' });
-        const staged = await Promise.all(Array.from({ length: chunks }, (_, i) => store.get(media + ':' + year + ':stage:' + uploadId + ':' + i, { type: 'json', consistency: 'eventual' })));
+        const staged = await Promise.all(Array.from({ length: chunks }, (_, i) => getJsonWithRetry(store, media + ':' + year + ':stage:' + uploadId + ':' + i)));
         if (staged.some(x => !x || !Array.isArray(x.items)) || staged.reduce((n, x) => n + x.items.length, 0) !== count) return reply(409, { error: 'Faltan bloques; no se publicó el año.' });
         const updatedAt = new Date().toISOString(), canonicalChunks = Math.ceil(count / CHUNK_SIZE);
         const all = staged.flatMap(x => x.items);
