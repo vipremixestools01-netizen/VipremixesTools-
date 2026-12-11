@@ -2874,15 +2874,16 @@ async function loadDropboxCatalog(force=false) {
      await dbxCachePut(media,year,yearItems).catch(e=>console.warn('No se pudo guardar en caché el año '+year+':',e));
      await dbxProgressDel(media,year).catch(()=>{});
     }
-    // Publica cada año terminado para que todos los usuarios reutilicen la misma lectura.
-    await sharedPut(year,yearItems);
+    // Mostrar primero el año desde la caché local; la publicación compartida no debe bloquear al administrador.
     const yearTracks=toTracks(yearItems);
     if(media==='video')dropboxVideoRemixes.push(...yearTracks);else dropboxAudioRemixes.push(...yearTracks);
     totalLoaded+=yearTracks.length;
-    if(status)status.textContent='Catálogo restaurado · '+year+' · '+totalLoaded.toLocaleString('es-DO')+' '+(media==='video'?'videos':'archivos de audio');
     if(currentCatalogSource==='dropbox' && (currentMode==='video')===(media==='video')){
      renderMonthFilter();renderRatingFilter();renderTypeFilter();renderTracksTable();updateSummaryCounts();
     }
+    if(status)status.textContent='Catálogo restaurado · '+year+' · '+totalLoaded.toLocaleString('es-DO')+' '+(media==='video'?'videos':'archivos de audio');
+    // Publica en segundo lugar: si falla la red, el catálogo del administrador sigue visible.
+    await sharedPut(year,yearItems);
    }
    // Los visitantes solo reciben el catálogo cuando todos los años ya fueron publicados.
    await sharedReady();
