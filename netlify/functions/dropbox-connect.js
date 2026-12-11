@@ -58,11 +58,8 @@ exports.handler = async event => {
       state,
       scope: 'files.metadata.read files.content.read'
     });
-    return {
-      statusCode: 302,
-      headers: { Location: 'https://www.dropbox.com/oauth2/authorize?' + params.toString(), 'Cache-Control': 'no-store' },
-      body: ''
-    };
+    const authorizeUrl = 'https://www.dropbox.com/oauth2/authorize?' + params.toString();
+    return reply(200, { authorize_url: authorizeUrl });
   } catch (error) {
     console.error('[dropbox-connect]', error.message);
     return reply(500, { error: 'No se pudo iniciar la conexión con Dropbox.' });
