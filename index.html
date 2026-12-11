@@ -5489,7 +5489,8 @@ const updKey = (y, m, n) => y + '|' + m + '|' + n;
 const updDbM = m => (currentMode === 'video' ? 100 : 0) + m;
 function updParseKey(k) { const a = k.indexOf('|'), b = k.indexOf('|', a + 1); return { y: +k.slice(0, a), m: +k.slice(a + 1, b), n: k.slice(b + 1) }; }
 function updFmtSize(b) { if (!b) return ''; const u = ['B', 'KB', 'MB', 'GB']; let i = 0, v = b; while (v >= 1024 && i < 3) { v /= 1024; i++; } return v.toFixed(i > 1 ? 1 : 0) + ' ' + u[i]; }
-function updIdx(id) { return allRemixes.findIndex(x => String(x.id) === String(id)); }
+function updTrackList() { return currentCatalogSource === 'dropbox' ? currentDropboxTracks() : allRemixes; }
+function updIdx(id) { return updTrackList().findIndex(x => String(x.id) === String(id)); }
 function updStatus(msg) { const el = document.getElementById('updStatus'); if (el) el.textContent = msg || ''; }
 function updInUpdate(t, y, m, n) { return t.updYear === y && t.updMonth === m && t.updName === n; }
 function updDbError(e) {
@@ -5502,7 +5503,9 @@ function updModeTrack(t) { return currentMode === 'video' ? isVideoTrack(t) : !i
 function updYears() {
     const cy = new Date().getFullYear();
     const s = new Set([cy, UPD.year]);
-    allRemixes.forEach(t => { if (updModeTrack(t) && t.updYear) s.add(t.updYear); });
+    updTrackList().forEach(t => { if (updModeTrack(t) && t.updYear) s.add(t.updYear); });
+    // Dropbox: solo años que contienen archivos; no se ofrecen descargas anuales.
+    if (currentCatalogSource === 'dropbox') return [...s].filter(y => y >= 2014 && y <= 2026).sort((a, b) => b - a);
     // años que ya tienen carpetas/links creados aunque aún no tengan canciones
     UPD.links.forEach(k => { const p = updParseKey(k); if (p && p.y) s.add(p.y); });
     // el admin puede elegir cualquier año (2012 hasta el año actual + 2) para crear updates nuevos
@@ -5511,6 +5514,16 @@ function updYears() {
 }
 function updGroups(year) {
     const g = {};
+    if (currentCatalogSource === 'dropbox') {
+        updTrackList().forEach(t => {
+            if (updModeTrack(t) && Number(t.updYear) === Number(year) && t.updMonth >= 1 && t.updMonth <= 12) {
+                if (!g[t.updMonth]) g[t.updMonth] = {};
+                if (!g[t.updMonth]['Todos los remixes']) g[t.updMonth]['Todos los remixes'] = [];
+                g[t.updMonth]['Todos los remixes'].push(t);
+            }
+        });
+        return g;
+    }
     allRemixes.forEach(t => {
         if (updModeTrack(t) && t.updYear === year && t.updMonth >= 1 && t.updMonth <= 12 && t.updName) {
             if (!g[t.updMonth]) g[t.updMonth] = {};
@@ -5545,13 +5558,13 @@ function updFolderBlock(y, m, name, tracks) {
                 <i class="fa-solid fa-folder text-lg" style="color:#38bdf8"></i>
                 <span class="min-w-0"><span class="block truncate font-semibold text-slate-800 text-sm">${escapeHtml(name)}</span><span class="block text-[11px] text-slate-500">${info}</span></span>
             </button>
-            ${isAdmin ? `<button type="button" data-act="add" data-key="${k}" title="Agregar canciones" aria-label="Agregar canciones" class="w-8 h-8 rounded-full text-slate-600 hover:bg-blue-50 flex items-center justify-center"><i class="fa-solid fa-plus"></i></button>
+            ${currentCatalogSource !== 'dropbox' && isAdmin ? `<button type="button" data-act="add" data-key="${k}" title="Agregar canciones" aria-label="Agregar canciones" class="w-8 h-8 rounded-full text-slate-600 hover:bg-blue-50 flex items-center justify-center"><i class="fa-solid fa-plus"></i></button>
             <button type="button" data-act="rename" data-key="${k}" title="Renombrar" aria-label="Renombrar" class="w-8 h-8 rounded-full text-slate-600 hover:bg-blue-50 flex items-center justify-center"><i class="fa-solid fa-pen"></i></button>
             <button type="button" data-act="delfolder" data-key="${k}" title="Quitar el update (las canciones siguen en el catálogo)" aria-label="Quitar el update" class="w-8 h-8 rounded-full text-red-500 hover:bg-red-50 flex items-center justify-center"><i class="fa-solid fa-trash"></i></button>` : ''}
-            ${isAdmin ? `<button type="button" data-act="setlink" data-key="${k}" title="Link de Dropbox de este update" aria-label="Link de Dropbox" class="w-8 h-8 rounded-full ${UPD.links.has(key) ? 'text-brand-crimson' : 'text-slate-600'} hover:bg-blue-50 flex items-center justify-center"><i class="fa-solid fa-link"></i></button>` : ''}
-            ${UPD.links.has(key)
+            ${currentCatalogSource !== 'dropbox' && isAdmin ? `<button type="button" data-act="setlink" data-key="${k}" title="Link de Dropbox de este update" aria-label="Link de Dropbox" class="w-8 h-8 rounded-full ${UPD.links.has(key) ? 'text-brand-crimson' : 'text-slate-600'} hover:bg-blue-50 flex items-center justify-center"><i class="fa-solid fa-link"></i></button>` : ''}
+            ${currentCatalogSource === 'dropbox' ? '' : (UPD.links.has(key)
                 ? `<button type="button" data-act="dllink" data-key="${k}" class="bg-brand-crimson text-white text-xs font-bold px-3 py-2 rounded-full whitespace-nowrap"><i class="fa-solid fa-download sm:mr-1"></i><span class="hidden sm:inline">Descargar update</span></button>`
-                : `<button type="button" data-act="dlall" data-key="${k}" class="bg-brand-crimson text-white text-xs font-bold px-3 py-2 rounded-full whitespace-nowrap"><i class="fa-solid fa-download sm:mr-1"></i><span class="hidden sm:inline">Descargar todo</span></button>`}
+                : `<button type="button" data-act="dlall" data-key="${k}" class="bg-brand-crimson text-white text-xs font-bold px-3 py-2 rounded-full whitespace-nowrap"><i class="fa-solid fa-download sm:mr-1"></i><span class="hidden sm:inline">Descargar todo</span></button>`)}
         </div>
         ${open ? sorted.map(updTrackRow).join('') : ''}
     </div>`;
@@ -5562,7 +5575,8 @@ function updRender() {
     // selector de año
     const sel = document.getElementById('updYearSel');
     if (sel) { sel.innerHTML = updYears().map(y => `<option value="${y}"${y === UPD.year ? ' selected' : ''}>${y}</option>`).join(''); }
-    const adminBar = document.getElementById('updAdminBar'); if (adminBar) adminBar.classList.toggle('hidden', !isAdmin);
+    const dbxMode = currentCatalogSource === 'dropbox';
+    const adminBar = document.getElementById('updAdminBar'); if (adminBar) adminBar.classList.toggle('hidden', !isAdmin || dbxMode);
     const groups = updGroups(UPD.year);
     UPD.links.forEach(k => { const p = updParseKey(k); if (p.y === UPD.year && p.n && p.m >= 1 && p.m <= 12) { if (!groups[p.m]) groups[p.m] = {}; if (!groups[p.m][p.n]) groups[p.m][p.n] = []; } });
     let html = '', any = false;
@@ -5582,9 +5596,10 @@ function updRender() {
                     <span class="font-bold text-slate-800 flex-1">${updFolderLabel(m)}</span>
                     <span class="text-xs text-slate-500 hidden sm:inline">${label}</span>
                 </button>
-                ${isAdmin ? `<button type="button" data-act="newweek" data-m="${m}" title="Nueva carpeta de semana con link de Dropbox" aria-label="Nueva carpeta" class="w-8 h-8 shrink-0 rounded-full text-slate-600 hover:bg-blue-50 flex items-center justify-center"><i class="fa-solid fa-folder-plus"></i></button>` : ''}
-                ${isAdmin ? `<button type="button" data-act="setlink" data-key="${escapeHtml(mKey)}" title="Link de Dropbox de todo el mes" aria-label="Link de Dropbox del mes" class="w-8 h-8 shrink-0 rounded-full ${mLink ? 'text-brand-crimson' : 'text-slate-600'} hover:bg-blue-50 flex items-center justify-center"><i class="fa-solid fa-link"></i></button>` : ''}
-                ${mLink ? `<button type="button" data-act="dllink" data-key="${escapeHtml(mKey)}" class="shrink-0 bg-brand-crimson text-white text-xs font-bold px-3 py-2 rounded-full whitespace-nowrap"><i class="fa-solid fa-download sm:mr-1"></i><span class="hidden sm:inline">Descargar mes</span></button>` : ''}
+                ${!dbxMode && isAdmin ? `<button type="button" data-act="newweek" data-m="${m}" title="Nueva carpeta de semana con link de Dropbox" aria-label="Nueva carpeta" class="w-8 h-8 shrink-0 rounded-full text-slate-600 hover:bg-blue-50 flex items-center justify-center"><i class="fa-solid fa-folder-plus"></i></button>` : ''}
+                ${!dbxMode && isAdmin ? `<button type="button" data-act="setlink" data-key="${escapeHtml(mKey)}" title="Link de Dropbox de todo el mes" aria-label="Link de Dropbox del mes" class="w-8 h-8 shrink-0 rounded-full ${mLink ? 'text-brand-crimson' : 'text-slate-600'} hover:bg-blue-50 flex items-center justify-center"><i class="fa-solid fa-link"></i></button>` : ''}
+                ${dbxMode && total ? `<button type="button" data-act="dlmonthzip" data-y="${UPD.year}" data-m="${m}" class="shrink-0 bg-brand-crimson text-white text-xs font-bold px-3 py-2 rounded-full whitespace-nowrap"><i class="fa-solid fa-file-zipper sm:mr-1"></i><span class="hidden sm:inline">Descargar mes ZIP</span></button>` : ''}
+                ${!dbxMode && mLink ? `<button type="button" data-act="dllink" data-key="${escapeHtml(mKey)}" class="shrink-0 bg-brand-crimson text-white text-xs font-bold px-3 py-2 rounded-full whitespace-nowrap"><i class="fa-solid fa-download sm:mr-1"></i><span class="hidden sm:inline">Descargar mes</span></button>` : ''}
             </div>
             ${open ? names.map(n => updFolderBlock(UPD.year, m, n, g[n])).join('') : ''}
         </div>`;
@@ -5607,6 +5622,12 @@ function showUpdatesView() {
     if (!UPD.openM.size) { const g = updGroups(UPD.year); for (let m = 12; m >= 1; m--) if (g[m]) { UPD.openM.add(m); break; } }
     if (UPD.mode !== currentMode) { UPD.mode = currentMode; UPD.links = new Set(); UPD.openM.clear(); UPD.openF.clear(); if (!UPD.openM.size) { const g2 = updGroups(UPD.year); for (let m = 12; m >= 1; m--) if (g2[m]) { UPD.openM.add(m); break; } } }
     updRender(); window.scrollTo(0, 0); updLoadLinks();
+    if (currentCatalogSource === 'dropbox') {
+        loadDropboxCatalog(false).then(() => {
+            if (!UPD.openM.size) { const g = updGroups(UPD.year); for (let m = 12; m >= 1; m--) if (g[m]) { UPD.openM.add(m); break; } }
+            updRender();
+        }).catch(e => { console.error('Updates Dropbox:', e); updStatus('No se pudieron cargar los archivos de Dropbox: ' + e.message); });
+    }
 }
 
 // ---- Descargas ----
@@ -5633,6 +5654,52 @@ async function updDownloadAll(key) {
         }
         updStatus(UPD.cancel ? `Cancelado tras ${ok} descarga(s).` : `Listo: ${ok} descargada(s)${fail ? `, ${fail} con error` : ''}.`);
     } finally { UPD.busy = false; if (cancelBtn) cancelBtn.classList.add('hidden'); }
+
+}
+
+async function updDownloadMonthZip(year, month) {
+    if (UPD.busy) return;
+    if (!currentUser) { openLoginModal(); return; }
+    if (!(await verifyMembershipServer())) { openPaywallModal(); return; }
+    if (typeof JSZip === 'undefined') { alert('No cargó el módulo ZIP. Recarga e inténtalo de nuevo.'); return; }
+    const list = updTrackList().filter(t => updModeTrack(t) && Number(t.updYear) === Number(year) && Number(t.updMonth) === Number(month) && t.path && String(t.path).startsWith('dropbox:'));
+    if (!list.length) { updStatus('No hay canciones de Dropbox en ese mes.'); return; }
+    const btn = document.querySelector('[data-act="dlmonthzip"][data-y="' + year + '"][data-m="' + month + '"]');
+    if (btn) btn.disabled = true;
+    UPD.busy = true;
+    const safe = value => String(value || 'Track').replace(/[\\/:*?"<>|\r\n]/g, '_').replace(/\s+/g, ' ').trim().slice(0, 140) || 'Track';
+    try {
+        const zip = new JSZip(), used = new Set();
+        for (let i = 0; i < list.length; i++) {
+            const t = list[i];
+            const ext = String(t.ext || 'mp3').toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp3';
+            const base = safe(t.title || t.dropboxName || 'Track');
+            const folder = safe(t.genre || 'Sin género');
+            let filename = base + '.' + ext, suffix = 2;
+            while (used.has(folder.toLowerCase() + '/' + filename.toLowerCase())) filename = base + ' (' + (suffix++) + ').' + ext;
+            used.add(folder.toLowerCase() + '/' + filename.toLowerCase());
+            updStatus('Preparando ZIP ' + year + ' · ' + updFolderLabel(month) + ' — ' + (i + 1) + '/' + list.length + ': ' + filename);
+            const j = await dropboxApi({ action: 'link', path: String(t.path).slice(8) });
+            const response = await fetch(j.url);
+            if (!response.ok) throw new Error('Dropbox respondió ' + response.status + ' al descargar ' + filename);
+            zip.file(folder + '/' + filename, await response.blob(), { compression: 'STORE' });
+        }
+        updStatus('Comprimiendo ' + list.length + ' canciones…');
+        const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' }, meta => updStatus('Creando ZIP… ' + Math.round(meta.percent) + '%'));
+        const url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url;
+        a.download = 'VIPREMIXESTOOLS_' + year + '_' + updPad(month) + '_' + MESES[month - 1].toUpperCase() + '.zip';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        updStatus('ZIP listo: ' + list.length + ' canciones · ' + updFmtSize(blob.size) + '.');
+    } catch (e) {
+        console.error('updDownloadMonthZip', e);
+        updStatus('No se pudo crear el ZIP: ' + (e.message || e));
+        alert('No se pudo descargar el mes en ZIP: ' + (e.message || e));
+    } finally {
+        UPD.busy = false;
+        if (btn) btn.disabled = false;
+    }
 }
 
 // ---- Administración ----
@@ -5871,8 +5938,9 @@ async function updDownloadLink(key) {
         const a = b.dataset.act, key = b.dataset.key, id = b.dataset.id;
         if (a === 'month') { const m = Number(b.dataset.m); if (UPD.openM.has(m)) UPD.openM.delete(m); else UPD.openM.add(m); updRender(); }
         else if (a === 'folder') { if (UPD.openF.has(key)) UPD.openF.delete(key); else UPD.openF.add(key); updRender(); }
-        else if (a === 'play') { const i = updIdx(id); if (i >= 0) playTrack(i); }
-        else if (a === 'dl') { const i = updIdx(id); if (i >= 0) handleDownloadClick(i); }
+        else if (a === 'play') { if (currentCatalogSource === 'dropbox') playDropboxTrack(id); else { const i = updIdx(id); if (i >= 0) playTrack(i); } }
+        else if (a === 'dl') { if (currentCatalogSource === 'dropbox') downloadDropboxTrack(id); else { const i = updIdx(id); if (i >= 0) handleDownloadClick(i); } }
+        else if (a === 'dlmonthzip') updDownloadMonthZip(Number(b.dataset.y), Number(b.dataset.m));
         else if (a === 'dlall') updDownloadAll(key);
         else if (a === 'dllink') updDownloadLink(key);
         else if (a === 'setlink') updSetLink(key);
