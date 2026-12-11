@@ -5578,7 +5578,7 @@ function updRender() {
     const dbxMode = currentCatalogSource === 'dropbox';
     const adminBar = document.getElementById('updAdminBar'); if (adminBar) adminBar.classList.toggle('hidden', !isAdmin || dbxMode);
     const groups = updGroups(UPD.year);
-    UPD.links.forEach(k => { const p = updParseKey(k); if (p.y === UPD.year && p.n && p.m >= 1 && p.m <= 12) { if (!groups[p.m]) groups[p.m] = {}; if (!groups[p.m][p.n]) groups[p.m][p.n] = []; } });
+    if (!dbxMode) UPD.links.forEach(k => { const p = updParseKey(k); if (p.y === UPD.year && p.n && p.m >= 1 && p.m <= 12) { if (!groups[p.m]) groups[p.m] = {}; if (!groups[p.m][p.n]) groups[p.m][p.n] = []; } });
     let html = '', any = false;
     for (let m = 1; m <= 12; m++) {
         const g = groups[m], names = g ? Object.keys(g).sort((a, b) => a.localeCompare(b, 'es', { numeric: true })) : [];
