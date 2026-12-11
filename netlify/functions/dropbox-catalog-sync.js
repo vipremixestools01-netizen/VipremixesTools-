@@ -4,7 +4,7 @@ exports.handler = async () => {
   try {
     const secret = (process.env.DROPBOX_REFRESH_TOKEN || '').trim();
     if (!secret) throw new Error('Falta DROPBOX_REFRESH_TOKEN en Netlify.');
-    const base = (process.env.URL || process.env.DEPLOY_PRIME_URL || 'https://vipremixestools.com').replace(/\\/+$/, '');
+    const base = (process.env.URL || process.env.DEPLOY_PRIME_URL || 'https://vipremixestools.com').replace(/\/+$/, '');
     const response = await fetch(base + '/.netlify/functions/dropbox-catalog-sync-background', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + secret }
