@@ -39,6 +39,7 @@ async function dbx(path, token, body) {
 }
 const extOf = name => (String(name).split('.').pop() || '').toLowerCase();
 const VIDEO = new Set(['mp4','mov','m4v','webm','avi','mkv']);
+const AUDIO_ROOT = '/vipremixestools.com/Audio';
 exports.handler = async event => {
   if (!['GET','POST'].includes(event.httpMethod)) return reply(405, { error: 'Método no permitido.' });
   try {
@@ -55,7 +56,8 @@ exports.handler = async event => {
     if (action !== 'list') return reply(400, { error: 'Acción no válida.' });
     // Una llamada por carpeta/página: evita que Dropbox escanee recursivamente todo el árbol en una sola petición.
     const cursor = String(event.queryStringParameters?.cursor || body.cursor || '');
-    const folderPath = String(event.queryStringParameters?.path || body.path || '');
+    const folderPath = String(event.queryStringParameters?.path || body.path || AUDIO_ROOT);
+    if (folderPath.toLowerCase() !== AUDIO_ROOT.toLowerCase() && !folderPath.toLowerCase().startsWith(AUDIO_ROOT.toLowerCase() + '/')) return reply(400, { error: 'El lector solo puede acceder a vipremixestools.com/Audio.' });
     let result;
     if (cursor) {
       result = await dbx('/files/list_folder/continue', token, { cursor });
@@ -67,16 +69,17 @@ exports.handler = async event => {
     const monthNames = { january:1, jan:1, febrero:2, february:2, feb:2, marzo:3, march:3, mar:3, abril:4, april:4, apr:4, mayo:5, may:5, junio:6, june:6, jun:6, julio:7, july:7, jul:7, agosto:8, august:8, aug:8, septiembre:9, setiembre:9, september:9, sep:9, octubre:10, october:10, oct:10, noviembre:11, november:11, nov:11, diciembre:12, december:12, dec:12 };
     const items = entries.filter(x => x['.tag'] === 'file').map(x => {
       const ext = extOf(x.name), parts = String(x.path_display || x.path_lower || '').split('/').filter(Boolean);
-      const yi = parts.findIndex(p => /^20\\d{2}$/.test(p));
+      const yi = parts.findIndex(p => /^20\d{2}$/.test(p));
       const year = yi >= 0 ? parts[yi] : '';
       let month = 0;
       if (yi >= 0 && parts[yi + 1]) {
         const mp = parts[yi + 1].toLowerCase();
         month = /^(0?[1-9]|1[0-2])$/.test(mp) ? Number(mp) : (monthNames[mp] || 0);
       }
-      const genrePart = parts.find((p, i) => i !== yi && !(yi >= 0 && i === yi + 1 && month) && !/^20\\d{2}$/.test(p));
-      return { id: x.id, path: x.path_lower, name: x.name, label: x.name.replace(/\\.[^.]+$/, ''), ext, size: x.size || 0, modified: x.server_modified || '', genre: genrePart || 'Dropbox', year, month, video: VIDEO.has(ext) };
-    }).filter(x => x.ext && ['mp3','wav','m4a','aac','flac','ogg','mp4','mov','m4v','webm','avi','mkv'].includes(x.ext));
+      const folderParts = parts.slice(0, -1);
+      const genrePart = yi >= 0 ? (folderParts[yi + 2] || 'Audio') : 'Audio';
+      return { id: x.id, path: x.path_lower, name: x.name, label: x.name.replace(/\.[^.]+$/, ''), ext, size: x.size || 0, modified: x.server_modified || '', genre: genrePart || 'Dropbox', year, month, video: VIDEO.has(ext) };
+    }).filter(x => x.ext && Number(x.year) >= 2014 && Number(x.year) <= 2026 && ['mp3','wav','m4a','aac','flac','ogg'].includes(x.ext));
     return reply(200, { total: items.length, items, folders: folderPaths, has_more: !!result.has_more, cursor: result.has_more ? result.cursor : null });
   } catch (e) {
     console.error('[dropbox-catalog]', e.message);
