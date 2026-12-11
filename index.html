@@ -2781,6 +2781,11 @@ async function loadDropboxCatalog(force=false) {
     try{const r=await fetch('/.netlify/functions/dropbox-shared-catalog',{method:'POST',headers:{'Content-Type':'application/json',Authorization:headers.Authorization},body:JSON.stringify({media,year,items})});return r.ok;}
     catch(e){console.warn('No se pudo publicar caché compartida '+year,e);return false;}
    };
+   const sharedReady=async()=>{
+    if(!isAdmin || !headers.Authorization)return false;
+    try{const r=await fetch('/.netlify/functions/dropbox-shared-catalog',{method:'POST',headers:{'Content-Type':'application/json',Authorization:headers.Authorization},body:JSON.stringify({media,action:'publish-ready'})});return r.ok;}
+    catch(e){console.warn('No se pudo publicar el catálogo completo',e);return false;}
+   };
    const toTracks=items=>items.map(x=>{
     const year=Number(x.year)||0,month=Number(x.month)||0,t={id:'dbx:'+x.id,source:'dropbox',title:x.label||x.name||'Sin título',artist:'',remixer:'',portal:'',genre:x.genre||'Dropbox',bpm:null,date:'',path:'dropbox:'+x.path,ext:(x.ext||'mp3').toLowerCase(),fileSize:Number(x.size)||0,musicalKey:'',camelotKey:'',duration:null,keyStatus:'pending',rating:'',ratingStatus:'',popularity:0,releaseDate:'',popStatus:'',popMatched:'',catalogVersion:'',updYear:year,updMonth:month,updName:'',coverUrl:DEFAULT_COVER,isVip:true,isFavorite:false,dropboxName:x.name||''};
     t._searchText=normalizeText([t.title,t.genre,t.dropboxName,year,month?MESES[month-1]:''].join(' '));return t;
@@ -2861,6 +2866,8 @@ async function loadDropboxCatalog(force=false) {
      renderMonthFilter();renderRatingFilter();renderTypeFilter();renderTracksTable();updateSummaryCounts();
     }
    }
+   // Los visitantes solo reciben el catálogo cuando todos los años ya fueron publicados.
+   await sharedReady();
    const tracks=media==='video'?dropboxVideoRemixes:dropboxAudioRemixes;
    if(media==='video')dropboxVideoLoaded=true;else dropboxAudioLoaded=true;
    if(status)status.textContent=tracks.length?tracks.length.toLocaleString('es-DO')+' '+(media==='video'?'videos':'archivos de audio')+' restaurados desde caché/Dropbox ('+media.toUpperCase()+').':'Dropbox conectado; no se encontraron archivos en '+root+'.';
