@@ -46,9 +46,20 @@ exports.handler = async event => {
     if (event.httpMethod === 'GET') {
       const q = event.queryStringParameters || {};
       const media = String(q.media || 'audio').toLowerCase() === 'video' ? 'video' : 'audio';
+      const store = await catalogStore(event);
+      if (String(q.action || '').toLowerCase() === 'years') {
+        const years = [];
+        for (let y = 2026; y >= 2014; y--) {
+          const meta = await store.get(media + ':' + y + ':meta', { type: 'json', consistency: 'eventual' });
+          const legacy = meta ? null : await store.get(media + ':' + y, { type: 'json', consistency: 'eventual' });
+          const count = Math.max(0, Number(meta && meta.count) || (legacy && Array.isArray(legacy.items) ? legacy.items.length : 0));
+          if (count > 0) years.push({ year: String(y), count });
+        }
+        const readyData = await store.get(media + ':ready', { type: 'json', consistency: 'eventual' });
+        return reply(200, { media, years, ready: !!(readyData && readyData.ready) });
+      }
       const year = Number(q.year);
       if (!Number.isInteger(year) || year < 2014 || year > 2026) return reply(400, { error: 'Año inválido.' });
-      const store = await catalogStore(event);
       // No bloquees años ya publicados si la sincronización global aún no terminó.
       // Así los usuarios pueden ver el catálogo disponible mientras se completan otros años.
       const ready = await store.get(media + ':ready', { type: 'json', consistency: 'eventual' });
