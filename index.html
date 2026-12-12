@@ -2782,8 +2782,14 @@ async function loadDropboxCatalog(force=false) {
    if(media==='video')dropboxVideoRemixes=[];else dropboxAudioRemixes=[];
    const years=Array.from({length:13},(_,i)=>2014+i);
    const sharedGet=async year=>{
-    const r=await fetch('/.netlify/functions/dropbox-shared-catalog?media='+media+'&year='+year,{cache:'no-store'});
-    if(!r.ok)return null;const j=await r.json().catch(()=>null);return j&&Array.isArray(j.items)?j.items:null;
+    const all=[];let offset=0;
+    for(;;){
+     const url='/.netlify/functions/dropbox-shared-catalog?media='+media+'&year='+year+'&offset='+offset+'&limit=250';
+     const r=await fetch(url,{cache:'no-store'});if(!r.ok)return null;
+     const j=await r.json().catch(()=>null);if(!j||!Array.isArray(j.items))return null;
+     all.push(...j.items);if(!j.hasMore||!Number.isInteger(j.nextOffset))return all;
+     offset=j.nextOffset;
+    }
    };
    // El administrador usa primero su caché local ya restaurada y vuelve a publicar
    // cada año en el catálogo compartido. No se confía en snapshots parciales antiguos.
