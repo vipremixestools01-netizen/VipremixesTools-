@@ -2774,7 +2774,7 @@ async function sharedDropboxGet(media,year){
  return all;
 }
 async function sharedDropboxPublish(media,year,items,headers){
- if(!Array.isArray(items)||!items.length)return;
+ if(!Array.isArray(items))return;
  try{
   const check=await fetch('/.netlify/functions/dropbox-shared-catalog?media='+media+'&year='+year+'&offset=0&limit=1',{headers,cache:'no-store'});
   const meta=await check.json().catch(()=>({}));
