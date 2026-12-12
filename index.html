@@ -2837,18 +2837,32 @@ async function loadDropboxCatalog(force=false) {
     const target=media==='video'?dropboxVideoRemixes:dropboxAudioRemixes;
     target.length=0;
     if(status)status.textContent='Cargando catálogo · '+availableYears.length+' años disponibles…';
-    // Cargar un año a la vez y ceder el hilo al navegador entre años.
-    // Antes se descargaban tres años y se recalculaban filtros/tabla en cada tanda;
-    // con catálogos grandes eso congelaba la página mientras procesaba cientos de miles de pistas.
-    for(let i=0;i<availableYears.length;i++){
-     const year=availableYears[i];
-     const items=await sharedDropboxGet(media,year);
-     target.push(...toTracks(items));
-     if(status)status.textContent='Cargando catálogo · '+target.length.toLocaleString('es-DO')+' '+(media==='video'?'videos':'archivos de audio')+' · '+(i+1)+'/'+availableYears.length+' años ('+year+')';
-     await new Promise(resolve=>setTimeout(resolve,0));
-    }
-    if(currentCatalogSource==='dropbox' && (currentMode==='video')===(media==='video')){
-     renderMonthFilter();renderRatingFilter();renderTypeFilter();renderTracksTable();updateSummaryCounts();
+    // Tres años en paralelo: acelera la restauración sin bloquear la interfaz.
+    // Cada año se convierte en bloques pequeños y se incorpora al catálogo al terminar,
+    // de modo que el usuario puede buscar/reproducir mientras los demás años siguen llegando.
+    const yieldUI=()=>new Promise(resolve=>setTimeout(resolve,0));
+    const toTracksInChunks=async items=>{
+     const converted=[];const chunkSize=1500;
+     for(let p=0;p<items.length;p+=chunkSize){
+      converted.push(...toTracks(items.slice(p,p+chunkSize)));
+      await yieldUI();
+     }
+     return converted;
+    };
+    let completedYears=0;
+    for(let i=0;i<availableYears.length;i+=3){
+     const batch=availableYears.slice(i,i+3);
+     const results=await Promise.all(batch.map(async year=>({year,items:await sharedDropboxGet(media,year)})));
+     for(const result of results){
+      const converted=await toTracksInChunks(result.items);
+      target.push(...converted);
+      completedYears++;
+      if(status)status.textContent='Cargando catálogo · '+target.length.toLocaleString('es-DO')+' '+(media==='video'?'videos':'archivos de audio')+' · '+completedYears+'/'+availableYears.length+' años (último: '+result.year+')';
+      if(currentCatalogSource==='dropbox' && (currentMode==='video')===(media==='video')){
+       renderMonthFilter();renderRatingFilter();renderTypeFilter();renderTracksTable();updateSummaryCounts();
+      }
+      await yieldUI();
+     }
     }
     if(media==='video')dropboxVideoLoaded=true;else dropboxAudioLoaded=true;
     if(status)status.textContent=target.length.toLocaleString('es-DO')+' '+(media==='video'?'videos':'archivos de audio')+' cargados.';
