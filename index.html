@@ -2858,10 +2858,10 @@ async function loadDropboxCatalog(force=false) {
       target.push(...converted);
       completedYears++;
       if(status)status.textContent='Cargando catálogo';
-      if(currentCatalogSource==='dropbox' && (currentMode==='video')===(media==='video')){
-       renderMonthFilter();renderRatingFilter();renderTypeFilter();renderTracksTable();updateSummaryCounts();
-      }
       await yieldUI();
+     }
+     if(currentCatalogSource==='dropbox' && (currentMode==='video')===(media==='video')){
+      renderMonthFilter();renderRatingFilter();renderTypeFilter();renderTracksTable();updateSummaryCounts();
      }
     }
     if(media==='video')dropboxVideoLoaded=true;else dropboxAudioLoaded=true;
@@ -2953,8 +2953,9 @@ async function switchCatalogSource(source){
  if(!isAdmin && source!=='dropbox')source='dropbox';
  currentCatalogSource=source==='dropbox'?'dropbox':'supabase';const dbxStatus=document.getElementById('dropboxCatalogStatus');if(dbxStatus&&isAdmin&&currentCatalogSource==='dropbox'){dbxStatus.classList.remove('hidden');dbxStatus.textContent='Preparando conexión con Dropbox…';}else if(dbxStatus){dbxStatus.classList.add('hidden');}currentPortalFilter='ALL';currentGenreFilter='ALL';currentMonthFilter='ALL';currentRatingFilter='ALL';currentTypeFilter='ALL';searchQuery='';topOnly=false;newOnly=false;
  const q=document.getElementById('searchInput');if(q)q.value='';const s=document.getElementById('catalogSourceSelect');if(s)s.value=currentCatalogSource;applyCatalogSourcePermission();
- if(currentCatalogSource==='dropbox'){try{await loadDropboxCatalog();}catch(_){}}
  renderMonthFilter();renderRatingFilter();renderTypeFilter();renderPortalsSidebar();renderTracksTable();updateSummaryCounts();
+ // La carga de Dropbox continúa en segundo plano; filtros y sesiones siguen disponibles.
+ if(currentCatalogSource==='dropbox')loadDropboxCatalog(false).then(()=>{if(currentCatalogSource==='dropbox'){renderMonthFilter();renderRatingFilter();renderTypeFilter();renderPortalsSidebar();renderTracksTable();updateSummaryCounts();}}).catch(e=>console.warn('Carga Dropbox en segundo plano:',e));
 }
 async function fetchTrackPage(from, cols, withCount) {
     return sb.from('tracks').select(cols, withCount ? { count: 'exact' } : undefined)
@@ -3038,13 +3039,10 @@ window.addEventListener('DOMContentLoaded', () => {
 window.addEventListener('DOMContentLoaded', async () => {
     if (!configured) { alert('Falta configurar Supabase: abre index.html y pega tu URL y tu anon key al inicio del último <script>.'); return; }
     await loadSession();
-    // Los usuarios normales trabajan solo con Dropbox: no cargar miles de filas VIP de Supabase en segundo plano.
+    // No bloquear la interfaz con restauraciones grandes: se ejecutan en segundo plano.
     if (isAdmin) {
-        await loadTracks();
-        // Inicializa/publica la copia compartida desde la caché local del administrador.
-        // Así los visitantes no reciben el catálogo vacío en la primera visita.
-        try { await loadDropboxCatalog(false); }
-        catch (e) { console.warn('No se pudo inicializar el catálogo compartido:', e); }
+        loadTracks().catch(e => console.warn('Carga de catálogo VIP en segundo plano:', e));
+        loadDropboxCatalog(false).catch(e => console.warn('No se pudo inicializar el catálogo compartido:', e));
     }
     if (cameFromConfirm && currentUser) {
         goToCatalog();
@@ -3320,7 +3318,11 @@ async function handleLoginSubmit(e) {
     if (!sb || !configured) { showAuthMsg('loginMsg', 'El servicio de acceso no está configurado. Inténtalo más tarde.', false); return; }
     btn.disabled = true; btn.textContent = 'Entrando…';
     try {
-        const { error } = await sb.auth.signInWithPassword({ email, password: loginPassword.value });
+        const authResult = await Promise.race([
+            sb.auth.signInWithPassword({ email, password: loginPassword.value }),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('La conexión tardó demasiado. Comprueba tu internet e inténtalo otra vez.')), 20000))
+        ]);
+        const { error } = authResult;
         if (error) {
             const m = error.message || '';
             if (/not confirmed/i.test(m)) {
@@ -3340,6 +3342,9 @@ async function handleLoginSubmit(e) {
         loginPassword.value = '';
         closeLoginModal();
         goToCatalog();
+    } catch (e) {
+        console.error('Login submit:', e);
+        showAuthMsg('loginMsg', e && e.message ? e.message : 'No se pudo iniciar sesión. Inténtalo de nuevo.', false);
     } finally {
         btn.disabled = false; btn.textContent = 'Entrar a la Plataforma';
     }
