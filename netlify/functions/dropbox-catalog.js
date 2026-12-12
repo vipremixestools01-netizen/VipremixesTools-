@@ -52,10 +52,15 @@ exports.handler = async event => {
     const body = event.httpMethod === 'POST' ? JSON.parse(event.body || '{}') : {};
     const action = event.queryStringParameters?.action || body.action || 'list';
     if ((action === 'link' || action === 'list') && !(await member(event))) return reply(403, { error: 'Necesitas una membresía activa para consultar Dropbox.' });
+    if (action === 'preview-link' && event.httpMethod !== 'POST') return reply(405, { error: 'Método no permitido.' });
     const token = await accessToken();
-    if (action === 'link') {
-      const path = String(body.path || '');
-      if (!path.startsWith('/') || path.length > 1000) return reply(400, { error: 'Ruta inválida.' });
+    if (action === 'link' || action === 'preview-link') {
+      const path = String(body.path || '').trim().replace(/\\/g, '/');
+      if (!path.startsWith('/') || path.length > 1000 || path.includes('..')) return reply(400, { error: 'Ruta inválida.' });
+      if (action === 'preview-link') {
+        const ext = extOf(path);
+        if (!path.toLowerCase().startsWith(AUDIO_ROOT.toLowerCase() + '/') || !['mp3','wav','m4a','aac','flac','ogg'].includes(ext)) return reply(403, { error: 'La vista previa solo permite archivos de audio del catálogo.' });
+      }
       const result = await dbx('/files/get_temporary_link', token, { path });
       return reply(200, { url: result.link, expires_in: 14400 });
     }
