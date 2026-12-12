@@ -53,17 +53,30 @@ exports.handler = async event => {
       // Así los usuarios pueden ver el catálogo disponible mientras se completan otros años.
       const ready = await store.get(media + ':ready', { type: 'json', consistency: 'eventual' });
       const meta = await store.get(media + ':' + year + ':meta', { type: 'json', consistency: 'eventual' });
+      // Nunca devolver un año completo: Netlify limita las respuestas Lambda a unos 6 MB.
+      const offset = Math.max(0, Number.parseInt(q.offset || '0', 10) || 0);
+      const limit = Math.min(250, Math.max(1, Number.parseInt(q.limit || '250', 10) || 250));
       if (meta && Number.isInteger(meta.chunks)) {
-        const parts = await Promise.all(Array.from({ length: meta.chunks }, (_, i) =>
-          getJsonWithRetry(store, media + ':' + year + ':chunk:' + i)
+        const total = Math.max(0, Number(meta.count) || 0);
+        if (offset >= total) return reply(200, { media, year, items: [], total, nextOffset: null, hasMore: false, ready: !!(ready && ready.ready), updatedAt: meta.updatedAt || null });
+        const firstChunk = Math.floor(offset / CHUNK_SIZE);
+        const lastChunk = Math.floor(Math.min(total - 1, offset + limit - 1) / CHUNK_SIZE);
+        const parts = await Promise.all(Array.from({ length: lastChunk - firstChunk + 1 }, (_, i) =>
+          getJsonWithRetry(store, media + ':' + year + ':chunk:' + (firstChunk + i))
         ));
         if (parts.some(part => !part || !Array.isArray(part.items))) {
-          return reply(200, { media, year, items: null, ready: false });
+          return reply(200, { media, year, items: null, total, nextOffset: null, hasMore: false, ready: false });
         }
-        return reply(200, { media, year, items: parts.flatMap(part => part.items), ready: !!(ready && ready.ready), updatedAt: meta.updatedAt || null });
+        const pageItems = parts.flatMap(part => part.items).slice(offset - firstChunk * CHUNK_SIZE, offset - firstChunk * CHUNK_SIZE + limit);
+        const nextOffset = offset + pageItems.length;
+        return reply(200, { media, year, items: pageItems, total, nextOffset: nextOffset < total ? nextOffset : null, hasMore: nextOffset < total, ready: !!(ready && ready.ready), updatedAt: meta.updatedAt || null });
       }
       const saved = await store.get(media + ':' + year, { type: 'json', consistency: 'eventual' });
-      return reply(200, { media, year, items: saved && Array.isArray(saved.items) ? saved.items : null, ready: !!(ready && ready.ready) || !!(saved && Array.isArray(saved.items)), updatedAt: saved && saved.updatedAt || null });
+      const legacyItems = saved && Array.isArray(saved.items) ? saved.items : null;
+      const total = legacyItems ? legacyItems.length : 0;
+      const pageItems = legacyItems ? legacyItems.slice(offset, offset + limit) : null;
+      const nextOffset = pageItems && offset + pageItems.length;
+      return reply(200, { media, year, items: pageItems, total, nextOffset: nextOffset !== null && nextOffset < total ? nextOffset : null, hasMore: nextOffset !== null && nextOffset < total, ready: !!(ready && ready.ready) || !!legacyItems, updatedAt: saved && saved.updatedAt || null });
     }
     if (event.httpMethod === 'POST') {
       if (!(await isAdmin(event))) return reply(403, { error: 'Solo el administrador puede actualizar el catálogo compartido.' });
