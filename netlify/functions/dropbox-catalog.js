@@ -51,7 +51,7 @@ exports.handler = async event => {
   try {
     const body = event.httpMethod === 'POST' ? JSON.parse(event.body || '{}') : {};
     const action = event.queryStringParameters?.action || body.action || 'list';
-    if (action === 'link' && !(await member(event))) return reply(403, { error: 'Necesitas una membresía activa.' });
+    if ((action === 'link' || action === 'list') && !(await member(event))) return reply(403, { error: 'Necesitas una membresía activa para consultar Dropbox.' });
     const token = await accessToken();
     if (action === 'link') {
       const path = String(body.path || '');
