@@ -2834,7 +2834,7 @@ async function loadDropboxCatalog(force=false) {
    const cachedYears=await dbxCacheGetYears(media,years).catch(()=>new Map()), missingYears=[];
    for(const year of years){
     // En modo forzado, vuelve a consultar el año actual: Dropbox puede seguir recibiendo archivos después de la primera caché.
-    if(cachedYears.has(year) && !(force && year === new Date().getFullYear())) {} else {cachedYears.delete(year);missingYears.push(year);}
+    if(cachedYears.has(year) && Array.isArray(cachedYears.get(year)) && cachedYears.get(year).length > 0 && !(force && year === new Date().getFullYear())) {} else {cachedYears.delete(year);missingYears.push(year);}
    }
    // Solo consulta la raíz de Dropbox si falta al menos un año en la caché.
    const yearFolders=new Map();
