@@ -3523,7 +3523,7 @@ async function handleLoginSubmit(e) {
         // (antes la pantalla esperaba a loadSession y, si algo tardaba, parecía que el login se quedaba cargando).
         loginPassword.value = '';
         closeLoginModal();
-        try { goToCatalog(); } catch (navErr) { console.error('goToCatalog:', navErr); }
+        // No se cambia de pantalla: el usuario se queda donde estaba al iniciar sesión.
         Promise.race([
             loadSession(),
             new Promise((_, reject) => setTimeout(() => reject(new Error('loadSession tardó más de 30 s')), 30000))
