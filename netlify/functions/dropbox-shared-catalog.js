@@ -96,7 +96,7 @@ exports.handler = async event => {
       const store = await catalogStore(event);
       if (body.action === 'publish-chunk') {
         const year = Number(body.year), uploadId = String(body.uploadId || ''), index = Number(body.index), items = body.items;
-        if (!Number.isInteger(year) || year < 2014 || year > 2026 || !/^[a-zA-Z0-9_-]{8,80}$/.test(uploadId) || !Number.isInteger(index) || index < 0 || !Array.isArray(items) || items.length > 2000) return reply(400, { error: 'Bloque de publicación inválido.' });
+        if (!Number.isInteger(year) || year < 2023 || year > 2027 || !/^[a-zA-Z0-9_-]{8,80}$/.test(uploadId) || !Number.isInteger(index) || index < 0 || !Array.isArray(items) || items.length > 2000) return reply(400, { error: 'Bloque de publicación inválido.' });
         const root = '/vipremixestools.com/' + (media === 'video' ? 'Video' : 'Audio') + '/' + year;
         for (const item of items) if (!item || typeof item.path !== 'string' || !item.path.toLowerCase().startsWith(root.toLowerCase() + '/')) return reply(400, { error: 'Ruta fuera del año autorizado.' });
         await store.setJSON(media + ':' + year + ':stage:' + uploadId + ':' + index, { items });
@@ -104,7 +104,7 @@ exports.handler = async event => {
       }
       if (body.action === 'publish-finalize') {
         const year = Number(body.year), uploadId = String(body.uploadId || ''), count = Number(body.count), chunks = Number(body.chunks);
-        if (!Number.isInteger(year) || year < 2014 || year > 2026 || !/^[a-zA-Z0-9_-]{8,80}$/.test(uploadId) || !Number.isInteger(count) || count < 0 || !Number.isInteger(chunks) || chunks < 0 || chunks > 300) return reply(400, { error: 'Finalización inválida.' });
+        if (!Number.isInteger(year) || year < 2023 || year > 2027 || !/^[a-zA-Z0-9_-]{8,80}$/.test(uploadId) || !Number.isInteger(count) || count < 0 || !Number.isInteger(chunks) || chunks < 0 || chunks > 300) return reply(400, { error: 'Finalización inválida.' });
         const staged = await Promise.all(Array.from({ length: chunks }, (_, i) => getJsonWithRetry(store, media + ':' + year + ':stage:' + uploadId + ':' + i)));
         if (staged.some(x => !x || !Array.isArray(x.items)) || staged.reduce((n, x) => n + x.items.length, 0) !== count) return reply(409, { error: 'Faltan bloques; no se publicó el año.' });
         const updatedAt = new Date().toISOString(), canonicalChunks = Math.ceil(count / CHUNK_SIZE);
@@ -122,7 +122,7 @@ exports.handler = async event => {
       }
       const year = Number(body.year);
       const items = body.items;
-      if (!Number.isInteger(year) || year < 2014 || year > 2026) return reply(400, { error: 'Año inválido.' });
+      if (!Number.isInteger(year) || year < 2023 || year > 2027) return reply(400, { error: 'Año inválido.' });
       if (!Array.isArray(items) || items.length > 100000) return reply(400, { error: 'Contenido de catálogo inválido.' });
       const root = '/vipremixestools.com/' + (media === 'video' ? 'Video' : 'Audio') + '/' + year;
       for (const item of items) {
