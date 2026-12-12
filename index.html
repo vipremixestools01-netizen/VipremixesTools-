@@ -3020,7 +3020,7 @@ async function loadDropboxCatalog(force=false) {
     if(currentCatalogSource==='dropbox' && (currentMode==='video')===(media==='video')){
      renderMonthFilter();renderRatingFilter();renderTypeFilter();renderPortalsSidebar();renderTracksTable();updateSummaryCounts();
     }
-    if(status)status.innerHTML='<span style="color:#22c55e;font-weight:700">➜</span> Catálogo listo';
+    if(status)status.innerHTML=target.length?'<span style="color:#22c55e;font-weight:700">➜</span> Catálogo listo':'No hay videos publicados todavía. El administrador debe sincronizar la carpeta VIDEO/2026.';
     return target;
    }
    // Administrador y miembros consultan Dropbox mediante la misma función segura de Netlify.
@@ -3053,7 +3053,7 @@ async function loadDropboxCatalog(force=false) {
    // Restaura años guardados y escanea exclusivamente los que aún no tienen caché.
    // Si Dropbox no devuelve una carpeta de año, jamás publicar []: eso borraría la copia compartida existente.
    const missingDropboxYears=[];
-   for(let year=2023;year<=2026;year++){
+   for(const year of years){
     let yearItems=cachedYears.get(year);
     if(!Array.isArray(yearItems)){
      const yearRoot=yearFolders.get(year);if(!yearRoot){missingDropboxYears.push(year);console.warn('Dropbox no devolvió la carpeta del año '+year+' dentro de '+root);if(status)status.textContent='Cargando catálogo';continue;}
