@@ -2761,16 +2761,26 @@ async function connectDropboxOAuth(){
  }catch(e){alert('No se pudo iniciar la reconexión: '+e.message);}
 }
 async function sharedDropboxGet(media,year){
- const all=[];let offset=0,total=null;
- do{
-  const r=await fetch('/.netlify/functions/dropbox-shared-catalog?media='+media+'&year='+year+'&offset='+offset+'&limit=1000',{cache:'no-store'});
+ const base='/.netlify/functions/dropbox-shared-catalog?media='+media+'&year='+year+'&limit=1000';
+ const getPage=async offset=>{
+  const r=await fetch(base+'&offset='+offset,{cache:'no-store'});
   const j=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error(j.error||('Catálogo compartido respondió '+r.status));
-  if(!Array.isArray(j.items))throw new Error('El índice compartido de '+year+' todavía no está publicado. El administrador debe publicarlo una sola vez.');
-  if(total===null)total=Number(j.total)||0;
-  all.push(...j.items);
-  offset=j.nextOffset===null||j.nextOffset===undefined?total:Number(j.nextOffset);
- }while(offset<total);
+  if(!r.ok)throw new Error(j.error||('Catálogo compartido respondió '+r.status+' en '+year));
+  if(!Array.isArray(j.items))throw new Error('El índice compartido de '+year+' todavía no está publicado.');
+  return j;
+ };
+ const first=await getPage(0),total=Math.max(0,Number(first.total)||0),all=first.items.slice();
+ if(all.length<total){
+  const offsets=[];for(let n=all.length;n<total;n+=1000)offsets.push(n);
+  for(let i=0;i<offsets.length;i+=5){
+   const batch=offsets.slice(i,i+5),pages=await Promise.all(batch.map(getPage));
+   for(let k=0;k<pages.length;k++){
+    if(!pages[k].items.length)throw new Error('El catálogo '+year+' llegó incompleto.');
+    all.push(...pages[k].items);
+   }
+  }
+ }
+ if(all.length!==total)throw new Error('El catálogo '+year+' llegó incompleto ('+all.length+' de '+total+').');
  return all;
 }
 async function sharedDropboxPublish(media,year,items,headers){
@@ -2818,15 +2828,27 @@ async function loadDropboxCatalog(force=false) {
    });
    // Los miembros leen el índice común del servidor; no escanean carpetas de Dropbox.
    if(!isAdmin){
-    const yearResults=await Promise.all(years.map(year=>sharedDropboxGet(media,year)));
-    const tracks=yearResults.flatMap(toTracks);
-    if(media==='video')dropboxVideoRemixes=tracks;else dropboxAudioRemixes=tracks;
-    if(media==='video')dropboxVideoLoaded=true;else dropboxAudioLoaded=true;
-    if(currentCatalogSource==='dropbox' && (currentMode==='video')===(media==='video')){
-     renderMonthFilter();renderRatingFilter();renderTypeFilter();renderTracksTable();updateSummaryCounts();
+    // Descubre solo los años publicados y pinta el catálogo por tandas:
+    // evita esperar 13 años completos antes de mostrar la primera canción.
+    const yrResponse=await fetch('/.netlify/functions/dropbox-shared-catalog?action=years&media='+media,{cache:'no-store'});
+    const yrData=await yrResponse.json().catch(()=>({}));
+    if(!yrResponse.ok||!Array.isArray(yrData.years))throw new Error(yrData.error||'No se pudieron consultar los años publicados del catálogo.');
+    const availableYears=yrData.years.map(x=>Number(x.year)).filter(y=>Number.isInteger(y)&&y>=2014&&y<=2026).sort((a,b)=>b-a);
+    const target=media==='video'?dropboxVideoRemixes:dropboxAudioRemixes;
+    target.length=0;
+    if(status)status.textContent='Cargando catálogo · '+availableYears.length+' años disponibles…';
+    for(let i=0;i<availableYears.length;i+=3){
+     const batch=availableYears.slice(i,i+3);
+     const results=await Promise.all(batch.map(year=>sharedDropboxGet(media,year)));
+     results.forEach(items=>target.push(...toTracks(items)));
+     if(currentCatalogSource==='dropbox' && (currentMode==='video')===(media==='video')){
+      renderMonthFilter();renderRatingFilter();renderTypeFilter();renderTracksTable();updateSummaryCounts();
+     }
+     if(status)status.textContent='Catálogo cargado · '+target.length.toLocaleString('es-DO')+' '+(media==='video'?'videos':'archivos de audio')+' · '+Math.min(i+batch.length,availableYears.length)+'/'+availableYears.length+' años';
     }
-    if(status)status.textContent=tracks.length.toLocaleString('es-DO')+' '+(media==='video'?'videos':'archivos de audio')+' cargados.';
-    return tracks;
+    if(media==='video')dropboxVideoLoaded=true;else dropboxAudioLoaded=true;
+    if(status)status.textContent=target.length.toLocaleString('es-DO')+' '+(media==='video'?'videos':'archivos de audio')+' cargados.';
+    return target;
    }
    // Administrador y miembros consultan Dropbox mediante la misma función segura de Netlify.
    const listFolderPage=async(folder,cursor='')=>{
