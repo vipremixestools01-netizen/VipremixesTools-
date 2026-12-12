@@ -2836,7 +2836,7 @@ async function loadDropboxCatalog(force=false) {
     const availableYears=yrData.years.map(x=>Number(x.year)).filter(y=>Number.isInteger(y)&&y>=2014&&y<=2026).sort((a,b)=>b-a);
     const target=media==='video'?dropboxVideoRemixes:dropboxAudioRemixes;
     target.length=0;
-    if(status)status.textContent='Cargando catálogo · '+availableYears.length+' años disponibles…';
+    if(status)status.textContent='Cargando catálogo';
     // Tres años en paralelo: acelera la restauración sin bloquear la interfaz.
     // Cada año se convierte en bloques pequeños y se incorpora al catálogo al terminar,
     // de modo que el usuario puede buscar/reproducir mientras los demás años siguen llegando.
@@ -2857,7 +2857,7 @@ async function loadDropboxCatalog(force=false) {
       const converted=await toTracksInChunks(result.items);
       target.push(...converted);
       completedYears++;
-      if(status)status.textContent='Cargando catálogo · '+completedYears+'/'+availableYears.length+' años';
+      if(status)status.textContent='Cargando catálogo';
       if(currentCatalogSource==='dropbox' && (currentMode==='video')===(media==='video')){
        renderMonthFilter();renderRatingFilter();renderTypeFilter();renderTracksTable();updateSummaryCounts();
       }
@@ -2901,14 +2901,14 @@ async function loadDropboxCatalog(force=false) {
    for(let year=2014;year<=2026;year++){
     let yearItems=cachedYears.get(year);
     if(!Array.isArray(yearItems)){
-     const yearRoot=yearFolders.get(year);if(!yearRoot){missingDropboxYears.push(year);console.warn('Dropbox no devolvió la carpeta del año '+year+' dentro de '+root);if(status)status.textContent='No se detectó la carpeta '+year+' en Dropbox. Se conservaron los datos compartidos existentes; revisando los demás años…';continue;}
+     const yearRoot=yearFolders.get(year);if(!yearRoot){missingDropboxYears.push(year);console.warn('Dropbox no devolvió la carpeta del año '+year+' dentro de '+root);if(status)status.textContent='Cargando catálogo';continue;}
      // Reanuda desde la última carpeta/página guardada si Dropbox interrumpió un análisis anterior.
      const savedProgress=await dbxProgressGet(media,year).catch(()=>null);
      const queue=Array.isArray(savedProgress&&savedProgress.queue)&&savedProgress.queue.length?savedProgress.queue:[yearRoot];
      let folderIndex=Number.isInteger(savedProgress&&savedProgress.folderIndex)?savedProgress.folderIndex:0;
      let cursor=String(savedProgress&&savedProgress.cursor||'');
      yearItems=Array.isArray(savedProgress&&savedProgress.items)?savedProgress.items:[];
-     if(status)status.textContent=(savedProgress?'Reanudando':'Completando')+' año '+year+' · '+(media==='video'?'videos':'audio')+'…';
+     if(status)status.textContent='Cargando catálogo';
      while(folderIndex<queue.length){
       const folder=queue[folderIndex];
       const page=await listFolderPage(folder,cursor);
@@ -2918,7 +2918,7 @@ async function loadDropboxCatalog(force=false) {
       // Guarda cada página confirmada: si Dropbox devuelve usage_exceeded, no se pierde lo ya leído.
       await dbxProgressPut(media,year,{queue,folderIndex,cursor,items:yearItems});
       if(!cursor){folderIndex++;await dbxProgressPut(media,year,{queue,folderIndex,cursor:'',items:yearItems});}
-      if(status)status.textContent='Leyendo '+year+' · carpeta '+folderIndex+'/'+queue.length+'…';
+      if(status)status.textContent='Cargando catálogo';
      }
      // El año solo pasa a caché definitiva cuando todas sus carpetas terminaron.
      await dbxCachePut(media,year,yearItems).catch(e=>console.warn('No se pudo guardar en caché el año '+year+':',e));
@@ -2932,7 +2932,7 @@ async function loadDropboxCatalog(force=false) {
     if(currentCatalogSource==='dropbox' && (currentMode==='video')===(media==='video')){
      renderMonthFilter();renderRatingFilter();renderTypeFilter();renderTracksTable();updateSummaryCounts();
     }
-    if(status)status.textContent='Catálogo restaurado · '+year+';
+    if(status)status.textContent='Cargando catálogo';
     }
    const tracks=media==='video'?dropboxVideoRemixes:dropboxAudioRemixes;
    if(media==='video')dropboxVideoLoaded=!missingDropboxYears.length;else dropboxAudioLoaded=!missingDropboxYears.length;
