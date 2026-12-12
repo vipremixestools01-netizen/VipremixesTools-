@@ -837,7 +837,7 @@
                     <p class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2"><i class="fa-solid fa-user-shield mr-1"></i> Admin: crear un update con canciones del catálogo</p>
                     <div class="grid grid-cols-2 md:grid-cols-[1fr_90px_2fr_auto] gap-2">
                         <select id="updNewMonth" class="bg-white border border-brand-border rounded-xl px-3 py-2.5 text-sm"></select>
-                        <input id="updNewYear" type="number" min="2012" max="2100" class="bg-white border border-brand-border rounded-xl px-3 py-2.5 text-sm" aria-label="Año">
+                        <input id="updNewYear" type="number" min="2023" max="2027" class="bg-white border border-brand-border rounded-xl px-3 py-2.5 text-sm" aria-label="Año">
                         <input id="updNewName" type="text" maxlength="80" placeholder="UPDATE 01 NOVIEMBRE" class="col-span-2 md:col-span-1 bg-white border border-brand-border rounded-xl px-3 py-2.5 text-sm">
                         <button type="button" data-act="newupd" class="col-span-2 md:col-span-1 bg-brand-crimson text-white font-bold text-xs rounded-xl px-4 py-2.5 whitespace-nowrap"><i class="fa-solid fa-plus mr-1"></i> Agregar canciones</button>
                     </div>
@@ -2852,7 +2852,7 @@ async function loadDropboxCatalog(force=false) {
    const headers={};try{const {data:{session}}=await sb.auth.getSession();if(session)headers.Authorization='Bearer '+session.access_token;}catch(_){}
    let totalLoaded=0;
    if(media==='video')dropboxVideoRemixes=[];else dropboxAudioRemixes=[];
-   const years=Array.from({length:13},(_,i)=>2014+i);
+   const years=[2023,2024,2025,2026];
    const toTracks=items=>items.map(x=>{
     const year=Number(x.year)||0,month=Number(x.month)||0,t={id:'dbx:'+x.id,source:'dropbox',title:x.label||x.name||'Sin título',artist:'',remixer:'',portal:'',genre:x.genre||'Dropbox',bpm:null,date:'',path:'dropbox:'+x.path,ext:(x.ext||'mp3').toLowerCase(),fileSize:Number(x.size)||0,musicalKey:'',camelotKey:'',duration:null,keyStatus:'pending',rating:'',ratingStatus:'',popularity:0,releaseDate:'',popStatus:'',popMatched:'',catalogVersion:'',updYear:year,updMonth:month,updName:'',coverUrl:DEFAULT_COVER,isVip:true,isFavorite:false,dropboxName:x.name||''};
     t._searchText=normalizeText([t.title,t.genre,t.dropboxName,year,month?MESES[month-1]:''].join(' '));return t;
@@ -2864,7 +2864,7 @@ async function loadDropboxCatalog(force=false) {
     const yrResponse=await fetch('/.netlify/functions/dropbox-shared-catalog?action=years&media='+media,{cache:'no-store'});
     const yrData=await yrResponse.json().catch(()=>({}));
     if(!yrResponse.ok||!Array.isArray(yrData.years))throw new Error(yrData.error||'No se pudieron consultar los años publicados del catálogo.');
-    const availableYears=yrData.years.map(x=>Number(x.year)).filter(y=>Number.isInteger(y)&&y>=2014&&y<=2026).sort((a,b)=>b-a);
+    const availableYears=yrData.years.map(x=>Number(x.year)).filter(y=>Number.isInteger(y)&&y>=2023&&y<=2026).sort((a,b)=>b-a);
     const target=media==='video'?dropboxVideoRemixes:dropboxAudioRemixes;
     target.length=0;
     if(status)status.textContent='Cargando catálogo';
@@ -2922,7 +2922,7 @@ async function loadDropboxCatalog(force=false) {
      const page=await listFolderPage(root,rootCursor);
      (page.folders||[]).forEach(path=>{
       const name=String(path).split('/').filter(Boolean).pop();
-      if(/^201[4-9]$|^202[0-6]$/.test(name))yearFolders.set(Number(name),path);
+      if(/^202[3-6]$/.test(name))yearFolders.set(Number(name),path);
      });
      rootCursor=page.has_more&&page.cursor?page.cursor:'';
     }while(rootCursor);
@@ -2930,7 +2930,7 @@ async function loadDropboxCatalog(force=false) {
    // Restaura años guardados y escanea exclusivamente los que aún no tienen caché.
    // Si Dropbox no devuelve una carpeta de año, jamás publicar []: eso borraría la copia compartida existente.
    const missingDropboxYears=[];
-   for(let year=2014;year<=2026;year++){
+   for(let year=2023;year<=2026;year++){
     let yearItems=cachedYears.get(year);
     if(!Array.isArray(yearItems)){
      const yearRoot=yearFolders.get(year);if(!yearRoot){missingDropboxYears.push(year);console.warn('Dropbox no devolvió la carpeta del año '+year+' dentro de '+root);if(status)status.textContent='Cargando catálogo';continue;}
@@ -5697,7 +5697,7 @@ function updYears() {
     const s = new Set([cy, UPD.year]);
     updTrackList().forEach(t => { if (updModeTrack(t) && t.updYear) s.add(t.updYear); });
     // Dropbox: solo años que contienen archivos; no se ofrecen descargas anuales.
-    if (currentCatalogSource === 'dropbox') return [...s].filter(y => y >= 2014 && y <= 2026).sort((a, b) => b - a);
+    if (currentCatalogSource === 'dropbox') return [2027, 2026, 2025, 2024, 2023];
     // años que ya tienen carpetas/links creados aunque aún no tengan canciones
     UPD.links.forEach(k => { const p = updParseKey(k); if (p && p.y) s.add(p.y); });
     // el admin puede elegir cualquier año (2012 hasta el año actual + 2) para crear updates nuevos
@@ -6152,7 +6152,7 @@ async function updDownloadLink(key) {
             const monthEl = document.getElementById('updNewMonth'), yearEl = document.getElementById('updNewYear'), nameEl = document.getElementById('updNewName');
             const m = Number(monthEl && monthEl.value) || 0, y = Number(yearEl && yearEl.value) || UPD.year;
             const n = (nameEl && nameEl.value || '').trim().toUpperCase();
-            if (!m || m < 1 || m > 12 || !Number.isInteger(y) || y < 2012 || y > 2100 || !n) { alert('Selecciona un mes válido, un año entre 2012 y 2100 y escribe el nombre del update.'); return; }
+            if (!m || m < 1 || m > 12 || !Number.isInteger(y) || y < 2023 || y > 2027 || !n) { alert('Selecciona un mes válido, un año entre 2023 y 2027 y escribe el nombre del update.'); return; }
             UPD.year = y;
             updOpenPicker(y, m, n);
         }
