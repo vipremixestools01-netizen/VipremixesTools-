@@ -997,7 +997,6 @@
                         <p id="djCamelotStatus" class="text-xs text-slate-500 mt-2" role="status">La organización solo incluirá canciones con KEY/Camelot disponible.</p>
                     </div>
                 </div>
-
                 <div id="djTab-history" class="hidden bg-white border border-brand-border rounded-2xl p-5 shadow-sm">
                     <h3 class="font-extrabold text-lg mb-1">Historial de playlists</h3>
                     <p class="text-xs text-slate-500 mb-4">Tus playlists quedan guardadas en tu cuenta. Puedes volver aquí desde cualquier computadora y descargar otra vez los remixes.</p>
@@ -1354,7 +1353,7 @@
                             <option value="">Sin update (solo catálogo)</option>
                             <option value="1">01-ENERO</option><option value="2">02-FEBRERO</option><option value="3">03-MARZO</option><option value="4">04-ABRIL</option><option value="5">05-MAYO</option><option value="6">06-JUNIO</option><option value="7">07-JULIO</option><option value="8">08-AGOSTO</option><option value="9">09-SEPTIEMBRE</option><option value="10">10-OCTUBRE</option><option value="11">11-NOVIEMBRE</option><option value="12">12-DICIEMBRE</option>
                         </select>
-                        <input id="bulkUpdYear" type="number" min="2012" max="2100" aria-label="Año del update" class="w-full bg-brand-cardBg border border-brand-border rounded-xl px-3 py-2.5 text-sm text-white">
+                        <input id="bulkUpdYear" type="number" min="2023" max="2027" aria-label="Año del update" class="w-full bg-brand-cardBg border border-brand-border rounded-xl px-3 py-2.5 text-sm text-white">
                     </div>
                     <input id="bulkUpdName" type="text" list="updNamesList" maxlength="80" placeholder="Nombre de la semana: UPDATE 01 NOVIEMBRE" class="w-full bg-brand-cardBg border border-brand-border rounded-xl px-3 py-2.5 text-sm text-white">
                     <datalist id="updNamesList"></datalist>
@@ -1643,7 +1642,7 @@
             const select = document.getElementById('monthSelectFilter');
             const menu = document.getElementById('monthFilterMenu');
             if (!select || !menu) return;
-            const years = Array.from({ length: 13 }, (_, i) => String(2026 - i)); // Rango Dropbox: 2014–2026
+            const years = ['2027','2026','2025','2024','2023']; // Años visibles: 2023–2027
             // Un solo recorrido del catálogo: evita recorrer 200 mil canciones por cada mes/año.
             const counts = new Map(years.map(year => [year, { total: 0, months: Object.create(null), noMonth: 0 }]));
             for (const r of catalogSourceTracks()) {
@@ -1997,8 +1996,7 @@ function filterByDj(name) {
             if (topOnly) filtered = filtered.filter(isTopEligible).sort((a, b) => topScore(b) - topScore(a));
             if (keySortDir) {
                 const dir = keySortDir === 'asc' ? 1 : -1;
-                // Las canciones sin key siempre quedan al final
-                filtered = [...filtered].sort((a, b) => {
+                // Las canciones sin key siempre quedan al final                filtered = [...filtered].sort((a, b) => {
                     const ra = camelotRank(a), rb = camelotRank(b);
                     if (ra === null && rb === null) return 0;
                     if (ra === null) return 1;
@@ -2117,7 +2115,7 @@ function filterByDj(name) {
             }
             tbody.innerHTML=pageRows.map(t=>{
                 const id=JSON.stringify(t.id).replace(/\"/g,'&quot;'),genre=escapeHtml(t.genre||'Dropbox'),date=t.updYear?(t.updMonth?MESES[t.updMonth-1]+' '+t.updYear:String(t.updYear)):'';
-                return '<tr class="transition group hover:bg-slate-50"><td class="py-3 pl-6 pr-2 text-sm text-slate-400 whitespace-nowrap hidden md:table-cell">'+escapeHtml(date)+'</td><td class="py-3 px-2 text-center"><button onclick="playDropboxTrack('+id+')" aria-label="Reproducir" class="w-9 h-9 rounded-full bg-brand-crimson inline-flex items-center justify-center"><i class="fa-solid fa-play text-xs"></i></button></td><td class="py-3 pl-5 pr-5 min-w-0"><div class="catalog-song-title" title="'+escapeHtml(t.title)+'">'+escapeHtml(t.title)+'</div><div class="catalog-mobile-meta md:hidden">'+escapeHtml(date)+' · '+genre+'</div></td><td class="py-3 px-2 text-center hidden md:table-cell">—</td><td class="py-3 px-3 text-sm text-slate-500 text-center hidden md:table-cell">—</td><td class="py-3 px-2 text-center hidden md:table-cell">—</td><td class="py-3 px-2 text-center hidden lg:table-cell">—</td><td class="py-3 px-2 text-center hidden md:table-cell"><span class="inline-block bg-blue-50 text-brand-crimson font-semibold px-3 py-1 rounded-full text-[12px]">'+genre+'</span></td><td class="py-3 px-3 pr-5"><div class="flex items-center justify-center"><button onclick="downloadDropboxTrack('+id+')" title="Descargar desde Dropbox" class="w-9 h-9 rounded-full text-slate-600 hover:text-brand-crimson"><i class="fa-solid '+(hasMembership()?'fa-download':'fa-lock')+' text-lg"></i></button></div></td></tr>';
+                return '<tr class="transition group hover:bg-slate-50"><td class="py-3 pl-6 pr-2 text-sm text-slate-400 whitespace-nowrap hidden md:table-cell">'+escapeHtml(date)+'</td><td class="py-3 px-2 text-center"><button onclick="playDropboxTrack('+id+')" aria-label="Reproducir" class="w-9 h-9 rounded-full bg-brand-crimson inline-flex items-center justify-center"><i class="fa-solid fa-play text-xs"></i></button></td><td class="py-3 pl-5 pr-5 min-w-0"><div class="catalog-song-title" title="'+escapeHtml(t.title)+'">'+escapeHtml(t.title)+'</div><div class="catalog-mobile-meta md:hidden">'+escapeHtml(date)+' · '+genre+'</div></td><td class="py-3 px-2 text-center hidden md:table-cell">—</td><td class="py-3 px-3 text-sm text-slate-500 text-center hidden md:table-cell">—</td><td class="py-3 px-2 text-center hidden md:table-cell">—</td><td class="py-3 px-2 text-center hidden lg:table-cell">—</td><td class="py-3 px-2 text-center hidden md:table-cell"><span class="inline-block bg-blue-50 text-brand-crimson font-semibold px-3 py-1 rounded-full text-[12px]">'+genre+'</span></td><td class="py-3 px-3 pr-5"><div class="flex items-center justify-center"><button onclick="downloadDropboxTrack('+id+')" title="Descargar desde Dropbox" class="w-9 h-9 rounded-full text-slate-600 hover:text-brand-crimson"><i class="fa-solid '+(hasMembership()?'fa-download':'fa-lock')+' text-lg'+'</i></button></div></td></tr>';
             }).join('');
         }
         async function playDropboxTrack(id){
@@ -2997,8 +2995,7 @@ async function fetchTrackPage(from, cols, withCount) {
 async function loadTracks() {
     if (!sb) return;
     // Primera página (con el total) y luego TODAS las demás a la vez, en lugar de una tras otra.
-    let cols = TRACK_COLS, first = await fetchTrackPage(0, cols, true);
-    if (first.error) { cols = '*'; first = await fetchTrackPage(0, cols, true); } // por si falta alguna columna
+    let cols = TRACK_COLS, first = await fetchTrackPage(0, cols, true);    if (first.error) { cols = '*'; first = await fetchTrackPage(0, cols, true); } // por si falta alguna columna
     let data = [], error = first.error;
     if (!error) {
         data = Array.isArray(first.data) ? first.data : [];
@@ -3997,8 +3994,7 @@ function estimateKeyFromAudioBuffer(buffer) {
             const pc=((midi%12)+12)%12;
             chroma[pc] += magnitude / Math.sqrt(hz);
         }
-        usedFrames++;
-    }
+        usedFrames++;    }
     if (!usedFrames) return null;
     const major=[6.35,2.23,3.48,2.33,4.38,4.09,2.52,5.19,2.39,3.66,2.29,2.88];
     const minor=[6.33,2.68,3.52,5.38,2.60,3.53,2.54,4.75,3.98,2.69,3.34,3.17];
@@ -4997,8 +4993,7 @@ async function djLoadPlaylists(){
    </details>`).join('');
   box.insertAdjacentHTML('beforeend',`<div class="border border-brand-border rounded-xl p-3"><div class="font-bold flex items-center gap-2"><i class="fa-solid fa-folder-open text-amber-500"></i>${escapeHtml(p.name)} <span class="font-normal text-slate-400">(${tracks.length})</span><button type="button" onclick="djArchivePlaylist(this.dataset.pid)" data-pid="${escapeHtml(p.id)}" class="ml-auto border border-rose-200 text-rose-600 hover:bg-rose-50 rounded-lg px-3 py-2 text-[11px] font-bold"><i class="fa-solid fa-trash-can mr-1"></i> Eliminar</button><button id="djZipButton-${escapeHtml(p.id)}" onclick="djDownloadPlaylistZip(this.dataset.pid,this.dataset.pname)" data-pid="${escapeHtml(p.id)}" data-pname="${escapeHtml(p.name)}" class="ml-auto bg-brand-crimson text-white rounded-lg px-3 py-2 text-[11px] font-bold disabled:opacity-50"><i class="fa-solid fa-file-zipper mr-1"></i> Descargar ZIP</button></div><p id="djZipStatus-${escapeHtml(p.id)}" class="text-[11px] text-slate-500 mt-1">Descarga ZIP con los remixes organizados por género.</p><div class="mt-1 text-[11px] text-slate-500">Las canciones se agrupan automáticamente por su género del catálogo.</div>${folderHtml||'<p class="mt-3 text-slate-400">Playlist vacía: agrega temas desde el catálogo.</p>'}${e?'<p class="text-rose-600 mt-1">No se pudieron leer las canciones.</p>':''}</div>`);
  }
-}
-async function djArchivePlaylist(playlistId){const playlist=djPlaylists.find(p=>String(p.id)===String(playlistId));if(!playlist){alert('No se encontró esa playlist.');return;}if(!confirm('¿Eliminar "'+playlist.name+'" de tus playlists activas? Se conservará completa en el Historial y podrás volver a descargarla.'))return;try{const desc=String(playlist.description||'');if(!desc.startsWith(ARCHIVE_MARK)){const {error}=await sb.from('playlists').update({description:ARCHIVE_MARK+' '+desc,updated_at:new Date().toISOString()}).eq('id',playlistId);if(error)throw error;}await djLoadPlaylists();}catch(e){alert('No se pudo mover al Historial: '+(e.message||e));}}
+}async function djArchivePlaylist(playlistId){const playlist=djPlaylists.find(p=>String(p.id)===String(playlistId));if(!playlist){alert('No se encontró esa playlist.');return;}if(!confirm('¿Eliminar "'+playlist.name+'" de tus playlists activas? Se conservará completa en el Historial y podrás volver a descargarla.'))return;try{const desc=String(playlist.description||'');if(!desc.startsWith(ARCHIVE_MARK)){const {error}=await sb.from('playlists').update({description:ARCHIVE_MARK+' '+desc,updated_at:new Date().toISOString()}).eq('id',playlistId);if(error)throw error;}await djLoadPlaylists();}catch(e){alert('No se pudo mover al Historial: '+(e.message||e));}}
 async function djCreatePlaylist(){
  const input=document.getElementById('djPlaylistName'),name=input.value.trim();if(!name){alert('Escribe un nombre para la playlist.');return;}
  const {error}=await sb.from('playlists').insert({name});if(error){alert('No se pudo crear la playlist: '+error.message);return;}input.value='';await djLoadPlaylists();
@@ -5997,8 +5992,7 @@ function updPickRender() {
         rows.push(t); if (rows.length >= 80) break;
     }
     box.innerHTML = rows.length ? rows.map(t => {
-        const other = t.updName ? `<span class="text-[10px] bg-amber-50 text-amber-700 border border-amber-100 rounded-full px-2 py-0.5 ml-2 whitespace-nowrap">ya en: ${escapeHtml(t.updName)}</span>` : '';
-        return `<label class="flex items-center gap-3 px-4 py-2 border-b border-brand-border hover:bg-slate-50 cursor-pointer"><input type="checkbox" data-pid="${escapeHtml(String(t.id))}" ${p.sel.has(String(t.id)) ? 'checked' : ''}><span class="min-w-0 flex-1"><span class="block truncate text-sm font-medium text-slate-800">${escapeHtml(t.title)}${other}</span><span class="block text-[11px] text-slate-500">${escapeHtml([t.genre, t.date].filter(Boolean).join(' · '))}</span></span></label>`;
+        const other = t.updName ? `<span class="text-[10px] bg-amber-50 text-amber-700 border border-amber-100 rounded-full px-2 py-0.5 ml-2 whitespace-nowrap">ya en: ${escapeHtml(t.updName)}</span>` : '';        return `<label class="flex items-center gap-3 px-4 py-2 border-b border-brand-border hover:bg-slate-50 cursor-pointer"><input type="checkbox" data-pid="${escapeHtml(String(t.id))}" ${p.sel.has(String(t.id)) ? 'checked' : ''}><span class="min-w-0 flex-1"><span class="block truncate text-sm font-medium text-slate-800">${escapeHtml(t.title)}${other}</span><span class="block text-[11px] text-slate-500">${escapeHtml([t.genre, t.date].filter(Boolean).join(' · '))}</span></span></label>`;
     }).join('') + (rows.length >= 80 ? '<p class="text-center text-[11px] text-slate-500 py-3">Mostrando 80. Usa el buscador para encontrar más.</p>' : '') : '<p class="text-center text-sm text-slate-500 py-8">No hay canciones que coincidan.</p>';
     updPickCount();
 }
