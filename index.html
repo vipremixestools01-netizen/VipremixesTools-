@@ -2865,7 +2865,7 @@ async function loadDropboxCatalog(force=false) {
      }
     }
     if(media==='video')dropboxVideoLoaded=true;else dropboxAudioLoaded=true;
-    if(status)status.textContent=target.length.toLocaleString('es-DO')+' '+(media==='video'?'videos':'archivos de audio')+' cargados.';
+    if(status)status.innerHTML='<span style="color:#22c55e;font-weight:700">➜</span> Catálogo listo';
     return target;
    }
    // Administrador y miembros consultan Dropbox mediante la misma función segura de Netlify.
@@ -2936,7 +2936,7 @@ async function loadDropboxCatalog(force=false) {
     }
    const tracks=media==='video'?dropboxVideoRemixes:dropboxAudioRemixes;
    if(media==='video')dropboxVideoLoaded=!missingDropboxYears.length;else dropboxAudioLoaded=!missingDropboxYears.length;
-   if(status)status.textContent=missingDropboxYears.length?'Catálogo parcial: Dropbox no devolvió las carpetas '+missingDropboxYears.join(', ')+'. No se borraron sus datos compartidos. Revisa la estructura de carpetas en Dropbox.':(tracks.length?tracks.length.toLocaleString('es-DO')+' '+(media==='video'?'videos':'archivos de audio')+' consultados desde Dropbox ('+media.toUpperCase()+').':'Dropbox conectado; no se encontraron archivos en '+root+'.');
+   if(status)status.innerHTML=missingDropboxYears.length?'Catálogo parcial: Dropbox no devolvió las carpetas '+missingDropboxYears.join(', ')+'. No se borraron sus datos compartidos. Revisa la estructura de carpetas en Dropbox.':(tracks.length?'<span style="color:#22c55e;font-weight:700">➜</span> Catálogo listo':'Dropbox conectado; no se encontraron archivos en '+root+'.');
    return tracks;
   }catch(e){console.error('loadDropboxCatalog:',e);if(status && isAdmin)status.textContent='No se pudo conectar con Dropbox ('+media+'): '+e.message;throw e;}
   finally{if(media==='video')dropboxVideoLoading=null;else dropboxAudioLoading=null;}
