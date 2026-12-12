@@ -311,9 +311,9 @@
             /* Géneros: de columna lateral a fichas con scroll horizontal */
             #sidebarPools { padding:10px 12px !important; border-right-width:0 !important; border-bottom-width:1px !important; }
             #sidebarPools > div:first-child { display:none !important; }
-            #portalsListContainer { display:flex !important; flex-direction:row; gap:8px; overflow-x:auto !important; overflow-y:hidden !important; max-height:none !important; padding:2px 0 4px !important; scrollbar-width:none; -webkit-overflow-scrolling:touch; scroll-snap-type:x proximity; }
+            #portalsListContainer { display:flex !important; flex-direction:column !important; gap:8px; overflow-x:hidden !important; overflow-y:auto !important; max-height:none !important; padding:2px 0 4px !important; scrollbar-width:none; -webkit-overflow-scrolling:touch; }
             #portalsListContainer::-webkit-scrollbar { display:none; }
-            #portalsListContainer > * { margin:0 !important; width:auto !important; flex:0 0 auto; white-space:nowrap; gap:10px; min-height:40px; padding:9px 14px !important; border:1px solid #e2e8f0; scroll-snap-align:start; }
+            #portalsListContainer > * { margin:0 !important; width:100% !important; flex:0 0 auto; white-space:normal; gap:10px; min-height:40px; padding:9px 14px !important; border:1px solid #e2e8f0; scroll-snap-align:none; }
             #portalsListContainer .cd { animation:none !important; }
             html.dark #portalsListContainer > * { border-color:#293750; }
             /* Menú secundario: píldoras con scroll */
