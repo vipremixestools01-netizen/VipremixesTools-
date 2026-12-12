@@ -1996,7 +1996,8 @@ function filterByDj(name) {
             if (topOnly) filtered = filtered.filter(isTopEligible).sort((a, b) => topScore(b) - topScore(a));
             if (keySortDir) {
                 const dir = keySortDir === 'asc' ? 1 : -1;
-                // Las canciones sin key siempre quedan al final                filtered = [...filtered].sort((a, b) => {
+                // Las canciones sin key siempre quedan al final
+                filtered = [...filtered].sort((a, b) => {
                     const ra = camelotRank(a), rb = camelotRank(b);
                     if (ra === null && rb === null) return 0;
                     if (ra === null) return 1;
