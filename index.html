@@ -2837,14 +2837,18 @@ async function loadDropboxCatalog(force=false) {
     const target=media==='video'?dropboxVideoRemixes:dropboxAudioRemixes;
     target.length=0;
     if(status)status.textContent='Cargando catálogo · '+availableYears.length+' años disponibles…';
-    for(let i=0;i<availableYears.length;i+=3){
-     const batch=availableYears.slice(i,i+3);
-     const results=await Promise.all(batch.map(year=>sharedDropboxGet(media,year)));
-     results.forEach(items=>target.push(...toTracks(items)));
-     if(currentCatalogSource==='dropbox' && (currentMode==='video')===(media==='video')){
-      renderMonthFilter();renderRatingFilter();renderTypeFilter();renderTracksTable();updateSummaryCounts();
-     }
-     if(status)status.textContent='Catálogo cargado · '+target.length.toLocaleString('es-DO')+' '+(media==='video'?'videos':'archivos de audio')+' · '+Math.min(i+batch.length,availableYears.length)+'/'+availableYears.length+' años';
+    // Cargar un año a la vez y ceder el hilo al navegador entre años.
+    // Antes se descargaban tres años y se recalculaban filtros/tabla en cada tanda;
+    // con catálogos grandes eso congelaba la página mientras procesaba cientos de miles de pistas.
+    for(let i=0;i<availableYears.length;i++){
+     const year=availableYears[i];
+     const items=await sharedDropboxGet(media,year);
+     target.push(...toTracks(items));
+     if(status)status.textContent='Cargando catálogo · '+target.length.toLocaleString('es-DO')+' '+(media==='video'?'videos':'archivos de audio')+' · '+(i+1)+'/'+availableYears.length+' años ('+year+')';
+     await new Promise(resolve=>setTimeout(resolve,0));
+    }
+    if(currentCatalogSource==='dropbox' && (currentMode==='video')===(media==='video')){
+     renderMonthFilter();renderRatingFilter();renderTypeFilter();renderTracksTable();updateSummaryCounts();
     }
     if(media==='video')dropboxVideoLoaded=true;else dropboxAudioLoaded=true;
     if(status)status.textContent=target.length.toLocaleString('es-DO')+' '+(media==='video'?'videos':'archivos de audio')+' cargados.';
