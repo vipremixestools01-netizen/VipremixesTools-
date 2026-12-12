@@ -2760,6 +2760,37 @@ async function connectDropboxOAuth(){
   window.location.assign(j.authorize_url);
  }catch(e){alert('No se pudo iniciar la reconexión: '+e.message);}
 }
+async function sharedDropboxGet(media,year){
+ const all=[];let offset=0,total=null;
+ do{
+  const r=await fetch('/.netlify/functions/dropbox-shared-catalog?media='+media+'&year='+year+'&offset='+offset+'&limit=1000',{cache:'no-store'});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||('Catálogo compartido respondió '+r.status));
+  if(!Array.isArray(j.items))throw new Error('El índice compartido de '+year+' todavía no está publicado. El administrador debe publicarlo una sola vez.');
+  if(total===null)total=Number(j.total)||0;
+  all.push(...j.items);
+  offset=j.nextOffset===null||j.nextOffset===undefined?total:Number(j.nextOffset);
+ }while(offset<total);
+ return all;
+}
+async function sharedDropboxPublish(media,year,items,headers){
+ if(!Array.isArray(items)||!items.length)return;
+ try{
+  const check=await fetch('/.netlify/functions/dropbox-shared-catalog?media='+media+'&year='+year+'&offset=0&limit=1',{headers,cache:'no-store'});
+  const meta=await check.json().catch(()=>({}));
+  if(check.ok&&Array.isArray(meta.items)&&Number(meta.total)===items.length)return;
+ }catch(_){}
+ const uploadId='idx_'+year+'_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);
+ const size=500,chunks=Math.ceil(items.length/size);
+ for(let i=0;i<chunks;i++){
+  const r=await fetch('/.netlify/functions/dropbox-shared-catalog',{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify({action:'publish-chunk',media,year,uploadId,index:i,items:items.slice(i*size,(i+1)*size)})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||('No se pudo preparar el índice '+year+' (bloque '+(i+1)+').'));
+ }
+ const r=await fetch('/.netlify/functions/dropbox-shared-catalog',{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify({action:'publish-finalize',media,year,uploadId,count:items.length,chunks})});
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(j.error||('No se pudo publicar el índice '+year+'.'));
+}
 async function loadDropboxCatalog(force=false) {
  const media=currentMode==='video'?'video':'audio', root='/vipremixestools.com/'+(media==='video'?'Video':'Audio');
  const loaded=media==='video'?dropboxVideoLoaded:dropboxAudioLoaded, loading=media==='video'?dropboxVideoLoading:dropboxAudioLoading;
@@ -2785,6 +2816,18 @@ async function loadDropboxCatalog(force=false) {
     const year=Number(x.year)||0,month=Number(x.month)||0,t={id:'dbx:'+x.id,source:'dropbox',title:x.label||x.name||'Sin título',artist:'',remixer:'',portal:'',genre:x.genre||'Dropbox',bpm:null,date:'',path:'dropbox:'+x.path,ext:(x.ext||'mp3').toLowerCase(),fileSize:Number(x.size)||0,musicalKey:'',camelotKey:'',duration:null,keyStatus:'pending',rating:'',ratingStatus:'',popularity:0,releaseDate:'',popStatus:'',popMatched:'',catalogVersion:'',updYear:year,updMonth:month,updName:'',coverUrl:DEFAULT_COVER,isVip:true,isFavorite:false,dropboxName:x.name||''};
     t._searchText=normalizeText([t.title,t.genre,t.dropboxName,year,month?MESES[month-1]:''].join(' '));return t;
    });
+   // Los miembros leen el índice común del servidor; no escanean carpetas de Dropbox.
+   if(!isAdmin){
+    const yearResults=await Promise.all(years.map(year=>sharedDropboxGet(media,year)));
+    const tracks=yearResults.flatMap(toTracks);
+    if(media==='video')dropboxVideoRemixes=tracks;else dropboxAudioRemixes=tracks;
+    if(media==='video')dropboxVideoLoaded=true;else dropboxAudioLoaded=true;
+    if(currentCatalogSource==='dropbox' && (currentMode==='video')===(media==='video')){
+     renderMonthFilter();renderRatingFilter();renderTypeFilter();renderTracksTable();updateSummaryCounts();
+    }
+    if(status)status.textContent=tracks.length.toLocaleString('es-DO')+' '+(media==='video'?'videos':'archivos de audio')+' cargados.';
+    return tracks;
+   }
    // Administrador y miembros consultan Dropbox mediante la misma función segura de Netlify.
    const listFolderPage=async(folder,cursor='')=>{
     const params=cursor?'media='+media+'&cursor='+encodeURIComponent(cursor):'media='+media+'&path='+encodeURIComponent(folder);
@@ -2841,7 +2884,8 @@ async function loadDropboxCatalog(force=false) {
      await dbxCachePut(media,year,yearItems).catch(e=>console.warn('No se pudo guardar en caché el año '+year+':',e));
      await dbxProgressDel(media,year).catch(()=>{});
     }
-    // Mostrar primero el año desde la caché local; la publicación compartida no debe bloquear al administrador.
+    // Publica una sola vez desde la caché local ya existente; no vuelve a escanear Dropbox.
+    await sharedDropboxPublish(media,year,yearItems,headers);
     const yearTracks=toTracks(yearItems);
     if(media==='video')dropboxVideoRemixes.push(...yearTracks);else dropboxAudioRemixes.push(...yearTracks);
     totalLoaded+=yearTracks.length;
