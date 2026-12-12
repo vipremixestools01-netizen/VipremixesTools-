@@ -49,7 +49,7 @@ exports.handler = async event => {
       const store = await catalogStore(event);
       if (String(q.action || '').toLowerCase() === 'years') {
         const years = [];
-        for (let y = 2026; y >= 2014; y--) {
+        for (let y = 2027; y >= 2023; y--) {
           const meta = await store.get(media + ':' + y + ':meta', { type: 'json', consistency: 'eventual' });
           const legacy = meta ? null : await store.get(media + ':' + y, { type: 'json', consistency: 'eventual' });
           const count = Math.max(0, Number(meta && meta.count) || (legacy && Array.isArray(legacy.items) ? legacy.items.length : 0));
@@ -59,7 +59,7 @@ exports.handler = async event => {
         return reply(200, { media, years, ready: !!(readyData && readyData.ready) });
       }
       const year = Number(q.year);
-      if (!Number.isInteger(year) || year < 2014 || year > 2026) return reply(400, { error: 'Año inválido.' });
+      if (!Number.isInteger(year) || year < 2023 || year > 2027) return reply(400, { error: 'Año inválido.' });
       // No bloquees años ya publicados si la sincronización global aún no terminó.
       // Así los usuarios pueden ver el catálogo disponible mientras se completan otros años.
       const ready = await store.get(media + ':ready', { type: 'json', consistency: 'eventual' });
