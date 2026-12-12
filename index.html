@@ -2775,60 +2775,17 @@ async function loadDropboxCatalog(force=false) {
  }
  const task=(async()=>{
   const status=document.getElementById('dropboxCatalogStatus');
-  if(status && isAdmin){status.classList.remove('hidden');status.textContent='Restaurando catálogo compartido · '+(media==='video'?'Video':'Audio')+'…';}
+  if(status && isAdmin){status.classList.remove('hidden');status.textContent='Consultando Dropbox · '+(media==='video'?'Video':'Audio')+'…';}
   try{
    const headers={};try{const {data:{session}}=await sb.auth.getSession();if(session)headers.Authorization='Bearer '+session.access_token;}catch(_){}
    let totalLoaded=0;
    if(media==='video')dropboxVideoRemixes=[];else dropboxAudioRemixes=[];
    const years=Array.from({length:13},(_,i)=>2014+i);
-   const sharedGet=async year=>{
-    const all=[];let offset=0;
-    for(;;){
-     const url='/.netlify/functions/dropbox-shared-catalog?media='+media+'&year='+year+'&offset='+offset+'&limit=250';
-     const r=await fetch(url,{cache:'no-store'});if(!r.ok)return null;
-     const j=await r.json().catch(()=>null);if(!j||!Array.isArray(j.items))return null;
-     all.push(...j.items);if(!j.hasMore||!Number.isInteger(j.nextOffset))return all;
-     offset=j.nextOffset;
-    }
-   };
-   // El administrador usa primero su caché local ya restaurada y vuelve a publicar
-   // cada año en el catálogo compartido. No se confía en snapshots parciales antiguos.
-   const sharedPut=async(year,items)=>{
-    if(!isAdmin || !headers.Authorization)return false;
-    const uploadId='pub_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);
-    const send=async(payload)=>{
-     const r=await fetch('/.netlify/functions/dropbox-shared-catalog',{method:'POST',headers:{'Content-Type':'application/json',Authorization:headers.Authorization},body:JSON.stringify({media,year,...payload})});
-     const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('Netlify respondió '+r.status));return j;
-    };
-    try{
-     const batchSize=500,chunks=Math.ceil(items.length/batchSize);
-     for(let i=0;i<chunks;i++)await send({action:'publish-chunk',uploadId,index:i,items:items.slice(i*batchSize,(i+1)*batchSize)});
-     await send({action:'publish-finalize',uploadId,count:items.length,chunks});
-     return true;
-    }catch(e){console.error('No se pudo publicar el catálogo compartido '+year,e);if(status&&isAdmin)status.textContent='Catálogo local cargado, pero no se pudo compartir el año '+year+': '+e.message;return false;}
-   };
-   const sharedReady=async()=>{
-    if(!isAdmin || !headers.Authorization)return false;
-    try{const r=await fetch('/.netlify/functions/dropbox-shared-catalog',{method:'POST',headers:{'Content-Type':'application/json',Authorization:headers.Authorization},body:JSON.stringify({media,action:'publish-ready'})});return r.ok;}
-    catch(e){console.warn('No se pudo publicar el catálogo completo',e);return false;}
-   };
    const toTracks=items=>items.map(x=>{
     const year=Number(x.year)||0,month=Number(x.month)||0,t={id:'dbx:'+x.id,source:'dropbox',title:x.label||x.name||'Sin título',artist:'',remixer:'',portal:'',genre:x.genre||'Dropbox',bpm:null,date:'',path:'dropbox:'+x.path,ext:(x.ext||'mp3').toLowerCase(),fileSize:Number(x.size)||0,musicalKey:'',camelotKey:'',duration:null,keyStatus:'pending',rating:'',ratingStatus:'',popularity:0,releaseDate:'',popStatus:'',popMatched:'',catalogVersion:'',updYear:year,updMonth:month,updName:'',coverUrl:DEFAULT_COVER,isVip:true,isFavorite:false,dropboxName:x.name||''};
     t._searchText=normalizeText([t.title,t.genre,t.dropboxName,year,month?MESES[month-1]:''].join(' '));return t;
    });
-   // Los visitantes solo leen el catálogo compartido. Nunca recorren carpetas de Dropbox.
-   if(!isAdmin){
-    const sharedYears=await Promise.all(years.map(async year=>({year,items:await sharedGet(year)})));
-    for(const entry of sharedYears){
-     if(!Array.isArray(entry.items))continue;
-     const yearTracks=toTracks(entry.items);
-     if(media==='video')dropboxVideoRemixes.push(...yearTracks);else dropboxAudioRemixes.push(...yearTracks);
-    }
-    const tracks=media==='video'?dropboxVideoRemixes:dropboxAudioRemixes;
-    if(media==='video')dropboxVideoLoaded=true;else dropboxAudioLoaded=true;
-    if(status)status.classList.add('hidden');
-    return tracks;
-   }
+   // Administrador y miembros consultan Dropbox mediante la misma función segura de Netlify.
    const listFolderPage=async(folder,cursor='')=>{
     const params=cursor?'media='+media+'&cursor='+encodeURIComponent(cursor):'media='+media+'&path='+encodeURIComponent(folder);
     const response=await fetch('/.netlify/functions/dropbox-catalog?action=list&'+params,{headers,cache:'no-store'});
@@ -2892,14 +2849,10 @@ async function loadDropboxCatalog(force=false) {
      renderMonthFilter();renderRatingFilter();renderTypeFilter();renderTracksTable();updateSummaryCounts();
     }
     if(status)status.textContent='Catálogo restaurado · '+year+' · '+totalLoaded.toLocaleString('es-DO')+' '+(media==='video'?'videos':'archivos de audio');
-    // Publica en segundo lugar: si falla la red, el catálogo del administrador sigue visible.
-    await sharedPut(year,yearItems);
-   }
-   // Solo marcar la sincronización completa si Dropbox devolvió todas las carpetas de año.
-   if(!missingDropboxYears.length)await sharedReady();
+    }
    const tracks=media==='video'?dropboxVideoRemixes:dropboxAudioRemixes;
    if(media==='video')dropboxVideoLoaded=!missingDropboxYears.length;else dropboxAudioLoaded=!missingDropboxYears.length;
-   if(status)status.textContent=missingDropboxYears.length?'Catálogo parcial: Dropbox no devolvió las carpetas '+missingDropboxYears.join(', ')+'. No se borraron sus datos compartidos. Revisa la estructura de carpetas en Dropbox.':(tracks.length?tracks.length.toLocaleString('es-DO')+' '+(media==='video'?'videos':'archivos de audio')+' restaurados desde caché/Dropbox ('+media.toUpperCase()+').':'Dropbox conectado; no se encontraron archivos en '+root+'.');
+   if(status)status.textContent=missingDropboxYears.length?'Catálogo parcial: Dropbox no devolvió las carpetas '+missingDropboxYears.join(', ')+'. No se borraron sus datos compartidos. Revisa la estructura de carpetas en Dropbox.':(tracks.length?tracks.length.toLocaleString('es-DO')+' '+(media==='video'?'videos':'archivos de audio')+' consultados desde Dropbox ('+media.toUpperCase()+').':'Dropbox conectado; no se encontraron archivos en '+root+'.');
    return tracks;
   }catch(e){console.error('loadDropboxCatalog:',e);if(status && isAdmin)status.textContent='No se pudo conectar con Dropbox ('+media+'): '+e.message;throw e;}
   finally{if(media==='video')dropboxVideoLoading=null;else dropboxAudioLoading=null;}
