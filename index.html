@@ -3007,7 +3007,11 @@ async function loadSession() {
     const { data: { session } } = await sb.auth.getSession();
     currentUser = null; isAdmin = false;
     if (session) {
-        const { data: p } = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
+        const profileResult = await Promise.race([
+            sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle(),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('No se pudo verificar tu perfil a tiempo. Comprueba tu conexión e inténtalo otra vez.')), 12000))
+        ]);
+        const { data: p } = profileResult;
         currentUser = { id: session.user.id, username: (p && p.username) || session.user.email, membershipExpires: p && p.membership_expires };
         isAdmin = !!(p && p.is_admin);
     }
