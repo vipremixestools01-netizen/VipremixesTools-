@@ -22,7 +22,7 @@
             });
         })();
     </script>
-    <meta name="build" content="2026-12-12-r12">
+    <meta name="build" content="2026-12-12-r13">
     <title>VIPREMIXESTOOLS - Portal & Record Pool</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -1415,7 +1415,7 @@
         let currentTypeFilter = "ALL";
         let currentRatingFilter = "ALL";
         let currentMode = 'audio';
-        const VIDEO_EXTS = ['mp4','mov','m4v','webm'];
+        const VIDEO_EXTS = ['mp4','mov','m4v','webm','mkv','avi','mpg','mpeg','wmv'];
         const isVideoTrack = t => VIDEO_EXTS.includes(String((t && t.ext) || '').toLowerCase());
         let searchQuery = "";
         let currentPlayingIndex = null;
@@ -2934,7 +2934,7 @@ function dbxApplyNameData(t){
  return t;
 }
 function bpmFromName(name){
- const s = String(name || '').replace(/\.(mp3|wav|m4a|aac|flac|ogg|mp4)$/i, '').replace(/_/g, ' ');
+ const s = String(name || '').replace(/\.(mp3|wav|m4a|aac|flac|ogg|mp4|mov|m4v|webm|mkv|avi|mpg|mpeg|wmv)$/i, '').replace(/_/g, ' ');
  const res = [
   /(?:^|[\s\-(\[])(?:1[0-2]|[1-9])[ABab][\s\-)(\[\]]+(\d{2,3})(?![\w])/,
   /(?:^|[\s\-(\[])(\d{2,3})[\s\-)(\[\]]+(?:1[0-2]|[1-9])[ABab](?![\w])/,
@@ -2954,7 +2954,7 @@ function dbxUpdateInfo(path){
   return {name:fix(segs[yi+2]),sub:segs.slice(yi+3,-1).join('/')};
  }catch(_){return {name:'',sub:''};}
 }
-console.log('VIP build 2026-12-12-r12');
+console.log('VIP build 2026-12-12-r13');
 async function loadDropboxCatalog(force=false) {
  const media=currentMode==='video'?'video':'audio', root='/vipremixestools.com/'+(media==='video'?'Video':'Audio');
  const loaded=media==='video'?dropboxVideoLoaded:dropboxAudioLoaded, loading=media==='video'?dropboxVideoLoading:dropboxAudioLoading;
@@ -2977,7 +2977,7 @@ async function loadDropboxCatalog(force=false) {
    if(media==='video')dropboxVideoRemixes=[];else dropboxAudioRemixes=[];
    const years=[2023,2024,2025,2026];
    const toTracks=items=>items.map(x=>{
-    const year=Number(x.year)||0,month=Number(x.month)||0,dbxUpd=dbxUpdateInfo(x.path),t={id:'dbx:'+x.id,source:'dropbox',title:x.label||x.name||'Sin título',artist:'',remixer:'',portal:'',genre:x.genre||'Dropbox',bpm:null,date:'',path:'dropbox:'+x.path,ext:(x.ext||'mp3').toLowerCase(),fileSize:Number(x.size)||0,musicalKey:'',camelotKey:'',duration:null,keyStatus:'pending',rating:'',ratingStatus:'',popularity:0,releaseDate:'',popStatus:'',popMatched:'',catalogVersion:'',updYear:year,updMonth:month,updName:dbxUpd.name,updSub:dbxUpd.sub,coverUrl:DEFAULT_COVER,isVip:true,isFavorite:false,dropboxName:x.name||''};
+    const year=Number(x.year)||0,month=Number(x.month)||0,dbxUpd=dbxUpdateInfo(x.path),t={id:'dbx:'+x.id,source:'dropbox',title:x.label||x.name||'Sin título',artist:'',remixer:'',portal:'',genre:x.genre||'Dropbox',bpm:null,date:'',path:'dropbox:'+x.path,ext:String(x.ext||(/\.([a-z0-9]{2,4})$/i.exec(x.name||x.path||'')||[])[1]||(media==='video'?'mp4':'mp3')).replace(/^\./,'').toLowerCase(),fileSize:Number(x.size)||0,musicalKey:'',camelotKey:'',duration:null,keyStatus:'pending',rating:'',ratingStatus:'',popularity:0,releaseDate:'',popStatus:'',popMatched:'',catalogVersion:'',updYear:year,updMonth:month,updName:dbxUpd.name,updSub:dbxUpd.sub,coverUrl:DEFAULT_COVER,isVip:true,isFavorite:false,dropboxName:x.name||''};
     dbxApplyNameData(t);t._searchText=normalizeText([t.title,t.genre,t.dropboxName,year,month?MESES[month-1]:'',t.camelotKey,t.bpm?t.bpm+' bpm':'',t.rating,...trackTypes(t)].join(' '));return t;
    });
    // Los miembros leen el índice común del servidor; no escanean carpetas de Dropbox.
@@ -3003,10 +3003,10 @@ async function loadDropboxCatalog(force=false) {
      }
      return converted;
     };
-    let completedYears=0;
+    let completedYears=0;const failedYears=[];
     for(let i=0;i<availableYears.length;i+=3){
      const batch=availableYears.slice(i,i+3);
-     const results=await Promise.all(batch.map(async year=>({year,items:await sharedDropboxGet(media,year)})));
+     const results=await Promise.all(batch.map(async year=>({year,items:await sharedDropboxGet(media,year).catch(e=>{console.warn('Catálogo '+media+' '+year+':',e.message);failedYears.push(year);return [];})})));
      for(const result of results){
       const converted=await toTracksInChunks(result.items);
       target.push(...converted);
@@ -3016,7 +3016,7 @@ async function loadDropboxCatalog(force=false) {
      }
      // No repintar cientos de miles de filas durante la descarga; la interfaz queda libre.
     }
-    if(media==='video')dropboxVideoLoaded=true;else dropboxAudioLoaded=true;
+    if(media==='video')dropboxVideoLoaded=!failedYears.length;else dropboxAudioLoaded=!failedYears.length;
     if(currentCatalogSource==='dropbox' && (currentMode==='video')===(media==='video')){
      renderMonthFilter();renderRatingFilter();renderTypeFilter();renderPortalsSidebar();renderTracksTable();updateSummaryCounts();
     }
@@ -3080,7 +3080,7 @@ async function loadDropboxCatalog(force=false) {
      await dbxProgressDel(media,year).catch(()=>{});
     }
     // Publica una sola vez desde la caché local ya existente; no vuelve a escanear Dropbox.
-    await sharedDropboxPublish(media,year,yearItems,headers);
+    await sharedDropboxPublish(media,year,yearItems,headers).catch(e=>{console.warn('No se pudo publicar '+media+' '+year+':',e);showToast('No se pudo publicar '+(media==='video'?'Video':'Audio')+' '+year+': '+e.message);});
     const yearTracks=toTracks(yearItems);
     if(media==='video')dropboxVideoRemixes.push(...yearTracks);else dropboxAudioRemixes.push(...yearTracks);
     totalLoaded+=yearTracks.length;
@@ -4168,7 +4168,7 @@ function djParseKeyValue(raw) {
     return djKeyResult(note + (minor ? 'm' : ''));
 }
 function djKeyFromName(name) {
-    const base = String(name || '').replace(/\.(mp3|wav|m4a|aac|flac|ogg|mp4)$/i, '').replace(/_/g, ' ');
+    const base = String(name || '').replace(/\.(mp3|wav|m4a|aac|flac|ogg|mp4|mov|m4v|webm|mkv|avi|mpg|mpeg|wmv)$/i, '').replace(/_/g, ' ');
     const found = [];
     const reUp = /(?:^|[\s\-(\[])(1[0-2]|[1-9])\s?([AB])(?=$|[\s\-)\]])/g;
     const reLow = /(?:^|[\s\-(\[])(1[0-2]|[1-9])([ab])(?=\s+\d{2,3}(?:$|[\s\-)\]]))/g;
@@ -4192,7 +4192,7 @@ function djNoteKeyFromName(base) {
 }
 // Dirty / Clean escrito en el nombre (ignora títulos como "Dirty Diana" o "Clean Bandit").
 function ratingFromName(name) {
-    const t = String(name || '').replace(/\.(mp3|wav|m4a|aac|flac|ogg|mp4)$/i, '').replace(/_/g, ' ');
+    const t = String(name || '').replace(/\.(mp3|wav|m4a|aac|flac|ogg|mp4|mov|m4v|webm|mkv|avi|mpg|mpeg|wmv)$/i, '').replace(/_/g, ' ');
     const after = /\b(dirty|explicit|clean|censored)\b(?=\s*(?:$|[)\]\-–(\[]|(?:intro|outro|extended|short|acapel+a|quick|remix|edit|version|hype|redrum|transition)\b|\d{1,2}[AB]\b|\d{2,3}\b))/ig;
     const before = /\b(?:intro|outro|extended|acapel+a|remix|edit|redrum)\s+(dirty|explicit|clean|censored)\b/ig;
     return ratingOf([...t.matchAll(after), ...t.matchAll(before)].map(m => m[1]).join(' '));
