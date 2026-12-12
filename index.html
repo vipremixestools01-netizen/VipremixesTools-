@@ -2975,7 +2975,7 @@ async function loadDropboxCatalog(force=false) {
    const headers={};try{const {data:{session}}=await sb.auth.getSession();if(session)headers.Authorization='Bearer '+session.access_token;}catch(_){}
    let totalLoaded=0;
    if(media==='video')dropboxVideoRemixes=[];else dropboxAudioRemixes=[];
-   const years=[2023,2024,2025,2026];
+   const years=media==='video'?[2026]:[2023,2024,2025,2026];
    const toTracks=items=>items.map(x=>{
     const year=Number(x.year)||0,month=Number(x.month)||0,dbxUpd=dbxUpdateInfo(x.path),t={id:'dbx:'+x.id,source:'dropbox',title:x.label||x.name||'Sin título',artist:'',remixer:'',portal:'',genre:x.genre||'Dropbox',bpm:null,date:'',path:'dropbox:'+x.path,ext:String(x.ext||(/\.([a-z0-9]{2,4})$/i.exec(x.name||x.path||'')||[])[1]||(media==='video'?'mp4':'mp3')).replace(/^\./,'').toLowerCase(),fileSize:Number(x.size)||0,musicalKey:'',camelotKey:'',duration:null,keyStatus:'pending',rating:'',ratingStatus:'',popularity:0,releaseDate:'',popStatus:'',popMatched:'',catalogVersion:'',updYear:year,updMonth:month,updName:dbxUpd.name,updSub:dbxUpd.sub,coverUrl:DEFAULT_COVER,isVip:true,isFavorite:false,dropboxName:x.name||''};
     dbxApplyNameData(t);t._searchText=normalizeText([t.title,t.genre,t.dropboxName,year,month?MESES[month-1]:'',t.camelotKey,t.bpm?t.bpm+' bpm':'',t.rating,...trackTypes(t)].join(' '));return t;
