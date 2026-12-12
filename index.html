@@ -2914,23 +2914,22 @@ function dbxExportAnalysis(){
 // Key y BPM que ya vienen escritos en el nombre del archivo; si el análisis guardado tiene la key, tiene prioridad.
 function dbxApplyNameData(t){
  try{
-  const saved=DBX_ANALYSIS[t.id],isVideo=t.mediaType==='video';
-  const nameParts=[t.title,t.dropboxName,t.path].filter(Boolean),searchableName=nameParts.join(' ');
-  let k=saved&&saved.c?{musicalKey:saved.m||'',camelotKey:saved.c}:null;
-  if(!k&&typeof djKeyFromName==='function')k=djKeyFromName(t.title)||djKeyFromName(t.dropboxName)||(isVideo?djKeyFromName(t.path):null);
-  if(k){t.musicalKey=k.musicalKey||'';t.camelotKey=k.camelotKey||'';t.keyStatus='analyzed';}
-  const name=String(t.title||'');
-  let b=name.match(/(?:^|[\\s\\-(\\[])(\\d{2,3})\\s?bpm\\b/i);
-  let bpm=b?Number(b[1]):(saved&&saved.b)||0;
-  if(!bpm){b=name.match(/\\s(\\d{2,3})$/);if(b&&Number(b[1])>=60&&Number(b[1])<=210)bpm=Number(b[1]);}
-  if(!bpm)bpm=bpmFromName(name)||bpmFromName(t.dropboxName);
-  if(bpm)t.bpm=bpm;
-  const tagged=(searchableName.match(/[(\\[][^)\\]]*[)\\]]/g)||[]).join(' ');
-  const detectedGenre=matchGenre(tagged)||matchGenre(searchableName);
-  if(detectedGenre&&(isVideo||!t.genre||t.genre==='Dropbox'))t.genre=detectedGenre;
-  const detectedRating=ratingFromName(t.title)||ratingFromName(t.dropboxName)||(isVideo?ratingFromName(t.path):'');
-  t.rating=detectedRating||t.rating||'';
-  t._info=null;t._types=null;
+  const saved = DBX_ANALYSIS[t.id];
+  let k = saved && saved.c ? { musicalKey: saved.m || '', camelotKey: saved.c } : null;
+  if(!k && typeof djKeyFromName === 'function') k = djKeyFromName(t.title) || djKeyFromName(t.dropboxName);
+  if(k){ t.musicalKey = k.musicalKey || ''; t.camelotKey = k.camelotKey || ''; t.keyStatus = 'analyzed'; }
+  const name = String(t.title || '');
+  let b = name.match(/(?:^|[\s\-(\[])(\d{2,3})\s?bpm\b/i);
+  let bpm = b ? Number(b[1]) : (saved && saved.b) || 0;
+  if(!bpm){ b = name.match(/\s(\d{2,3})$/); if(b && Number(b[1]) >= 60 && Number(b[1]) <= 210) bpm = Number(b[1]); }
+  if(!bpm) bpm = bpmFromName(name) || bpmFromName(t.dropboxName);
+  if(bpm) t.bpm = bpm;
+  // Género: primero el escrito entre paréntesis en el nombre, luego la carpeta, y si no hay, cualquier parte del nombre.
+  const tagged = (name.match(/[(\[][^)\]]*[)\]]/g) || []).join(' ');
+  const g = matchGenre(tagged) || ((!t.genre || t.genre === 'Dropbox') && matchGenre(name));
+  if(g) t.genre = g;
+  t.rating = ratingFromName(t.title) || ratingFromName(t.dropboxName) || t.rating || '';
+  t._info = null; t._types = null;
  }catch(_){}
  return t;
 }
@@ -2976,9 +2975,9 @@ async function loadDropboxCatalog(force=false) {
    const headers={};try{const {data:{session}}=await sb.auth.getSession();if(session)headers.Authorization='Bearer '+session.access_token;}catch(_){}
    let totalLoaded=0;
    if(media==='video')dropboxVideoRemixes=[];else dropboxAudioRemixes=[];
-   const years=media==='video'?[2026]:[2023,2024,2025,2026];
+   const years=[2023,2024,2025,2026];
    const toTracks=items=>items.map(x=>{
-    const year=Number(x.year)||0,month=Number(x.month)||0,dbxUpd=dbxUpdateInfo(x.path),t={id:'dbx:'+x.id,source:'dropbox',mediaType:media,title:x.label||x.name||'Sin título',artist:'',remixer:'',portal:'',genre:x.genre||'Dropbox',bpm:null,date:'',path:'dropbox:'+x.path,ext:String(x.ext||(/\.([a-z0-9]{2,4})$/i.exec(x.name||x.path||'')||[])[1]||(media==='video'?'mp4':'mp3')).replace(/^\./,'').toLowerCase(),fileSize:Number(x.size)||0,musicalKey:'',camelotKey:'',duration:null,keyStatus:'pending',rating:'',ratingStatus:'',popularity:0,releaseDate:'',popStatus:'',popMatched:'',catalogVersion:'',updYear:year,updMonth:month,updName:dbxUpd.name,updSub:dbxUpd.sub,coverUrl:DEFAULT_COVER,isVip:true,isFavorite:false,dropboxName:x.name||''};
+    const year=Number(x.year)||0,month=Number(x.month)||0,dbxUpd=dbxUpdateInfo(x.path),t={id:'dbx:'+x.id,source:'dropbox',title:x.label||x.name||'Sin título',artist:'',remixer:'',portal:'',genre:x.genre||'Dropbox',bpm:null,date:'',path:'dropbox:'+x.path,ext:String(x.ext||(/\.([a-z0-9]{2,4})$/i.exec(x.name||x.path||'')||[])[1]||(media==='video'?'mp4':'mp3')).replace(/^\./,'').toLowerCase(),fileSize:Number(x.size)||0,musicalKey:'',camelotKey:'',duration:null,keyStatus:'pending',rating:'',ratingStatus:'',popularity:0,releaseDate:'',popStatus:'',popMatched:'',catalogVersion:'',updYear:year,updMonth:month,updName:dbxUpd.name,updSub:dbxUpd.sub,coverUrl:DEFAULT_COVER,isVip:true,isFavorite:false,dropboxName:x.name||''};
     dbxApplyNameData(t);t._searchText=normalizeText([t.title,t.genre,t.dropboxName,year,month?MESES[month-1]:'',t.camelotKey,t.bpm?t.bpm+' bpm':'',t.rating,...trackTypes(t)].join(' '));return t;
    });
    // Los miembros leen el índice común del servidor; no escanean carpetas de Dropbox.
@@ -3021,7 +3020,7 @@ async function loadDropboxCatalog(force=false) {
     if(currentCatalogSource==='dropbox' && (currentMode==='video')===(media==='video')){
      renderMonthFilter();renderRatingFilter();renderTypeFilter();renderPortalsSidebar();renderTracksTable();updateSummaryCounts();
     }
-    if(status)status.innerHTML=target.length?'<span style="color:#22c55e;font-weight:700">➜</span> Catálogo listo':'No hay videos publicados todavía. El administrador debe sincronizar la carpeta VIDEO/2026.';
+    if(status)status.innerHTML='<span style="color:#22c55e;font-weight:700">➜</span> Catálogo listo';
     return target;
    }
    // Administrador y miembros consultan Dropbox mediante la misma función segura de Netlify.
@@ -3054,7 +3053,7 @@ async function loadDropboxCatalog(force=false) {
    // Restaura años guardados y escanea exclusivamente los que aún no tienen caché.
    // Si Dropbox no devuelve una carpeta de año, jamás publicar []: eso borraría la copia compartida existente.
    const missingDropboxYears=[];
-   for(const year of years){
+   for(let year=2023;year<=2026;year++){
     let yearItems=cachedYears.get(year);
     if(!Array.isArray(yearItems)){
      const yearRoot=yearFolders.get(year);if(!yearRoot){missingDropboxYears.push(year);console.warn('Dropbox no devolvió la carpeta del año '+year+' dentro de '+root);if(status)status.textContent='Cargando catálogo';continue;}
@@ -3523,7 +3522,7 @@ async function handleLoginSubmit(e) {
         // (antes la pantalla esperaba a loadSession y, si algo tardaba, parecía que el login se quedaba cargando).
         loginPassword.value = '';
         closeLoginModal();
-        // No se cambia de pantalla: el usuario se queda donde estaba al iniciar sesión.
+        try { goToCatalog(); } catch (navErr) { console.error('goToCatalog:', navErr); }
         Promise.race([
             loadSession(),
             new Promise((_, reject) => setTimeout(() => reject(new Error('loadSession tardó más de 30 s')), 30000))
