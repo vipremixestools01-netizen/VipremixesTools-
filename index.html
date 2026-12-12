@@ -1643,11 +1643,18 @@
             const select = document.getElementById('monthSelectFilter');
             const menu = document.getElementById('monthFilterMenu');
             if (!select || !menu) return;
-            const modePool = catalogSourceTracks().filter(r => currentMode === 'video' ? isVideoTrack(r) : !isVideoTrack(r));
             const years = Array.from({ length: 13 }, (_, i) => String(2026 - i)); // Rango Dropbox: 2014–2026
-            const countYear = year => modePool.filter(r => trackYear(r) === year).length;
-            const countMonth = (year, month) => modePool.filter(r => trackYear(r) === year && trackMonth(r) === month).length;
-            const countNoMonth = year => modePool.filter(r => trackYear(r) === year && !trackMonth(r)).length;
+            // Un solo recorrido del catálogo: evita recorrer 200 mil canciones por cada mes/año.
+            const counts = new Map(years.map(year => [year, { total: 0, months: Object.create(null), noMonth: 0 }]));
+            for (const r of catalogSourceTracks()) {
+                if (currentMode === 'video' ? !isVideoTrack(r) : isVideoTrack(r)) continue;
+                const year = trackYear(r), bucket = counts.get(year);
+                if (!bucket) continue;
+                bucket.total++;
+                const month = trackMonth(r);
+                if (month) bucket.months[month] = (bucket.months[month] || 0) + 1;
+                else bucket.noMonth++;
+            }
             select.innerHTML = '<option value="ALL">Mes / Año</option>' + years.map(y => '<option value="'+y+'">'+y+'</option>').join('');
             let selectedLabel = 'Mes';
             if (currentMonthFilter !== 'ALL') {
@@ -1659,15 +1666,14 @@
             if (trigger) trigger.innerHTML = escapeHtml(selectedLabel) + ' <i class="fa-solid fa-chevron-down"></i>';
             menu.innerHTML = '<button type="button" class="month-all-option '+(currentMonthFilter==='ALL'?'active':'')+'" onclick="filterByMonth(\'ALL\');closeNavFilters()">Todos los meses y años</button>' +
                 years.map(year => {
-                    const open = expandedMonthYear === year;
-                    const yearCount = countYear(year);
+                    const open = expandedMonthYear === year, bucket = counts.get(year);
+                    const yearCount = bucket.total;
                     const monthsHtml = MESES.map((name,i) => {
-                        const mm = String(i+1).padStart(2,'0');
-                        const ym = year+'-'+mm;
-                        const count = countMonth(year, mm);
+                        const mm = String(i+1).padStart(2,'0'), ym = year+'-'+mm;
+                        const count = bucket.months[mm] || 0;
                         return '<button type="button" class="month-child-option '+(currentMonthFilter===ym?'active':'')+'" onclick="filterByMonth(\''+ym+'\');closeNavFilters()"><span>'+name+'</span><small>'+count+'</small></button>';
                     }).join('');
-                    const noMonthCount = countNoMonth(year);
+                    const noMonthCount = bucket.noMonth;
                     const noMonthHtml = noMonthCount ? '<button type="button" class="month-child-option '+(currentMonthFilter===year+'-NONE'?'active':'')+'" onclick="filterByMonth(\''+year+'-NONE\');closeNavFilters()"><span>Mes no especificado</span><small>'+noMonthCount+'</small></button>' : '';
                     return '<section class="month-year-group"><div class="month-year-row"><button type="button" class="month-year-select '+(currentMonthFilter===year?'active':'')+'" onclick="selectMonthYear(\''+year+'\',event)"><span>'+year+'</span><small>'+yearCount+' canciones</small></button><button type="button" class="month-year-toggle" aria-label="Mostrar meses de '+year+'" onclick="toggleMonthYear(\''+year+'\',event)"><i class="fa-solid fa-chevron-'+(open?'up':'down')+'"></i></button></div><div class="month-year-children '+(open?'':'hidden')+'">'+monthsHtml+noMonthHtml+'</div></section>';
                 }).join('');
