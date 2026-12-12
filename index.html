@@ -22,6 +22,7 @@
             });
         })();
     </script>
+    <meta name="build" content="2026-12-12-r8">
     <title>VIPREMIXESTOOLS - Portal & Record Pool</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -72,6 +73,8 @@
         #trendingArtists .ta-item img { width:100%; aspect-ratio:1/1; border-radius:50%; object-fit:cover; display:block; transition:transform .25s ease, box-shadow .25s ease; user-select:none; -webkit-user-drag:none; }
         #trendingArtists .ta-item:hover img, #trendingArtists .ta-item:focus-visible img { transform:scale(1.06); box-shadow:0 10px 26px rgba(15,23,42,.28); }
         #trendingArtists .ta-item:focus-visible { outline:3px solid #60a5fa; outline-offset:4px; border-radius:12px; }
+        #trendingArtists .ta-count { display:block; margin-top:.15rem; font-size:.72rem; font-weight:600; color:#64748b; }
+        #trendingArtists .ta-item.ta-empty { opacity:.45; }
         #trendingArtists .ta-name { display:block; margin-top:.7rem; font-weight:700; font-size:.9rem; line-height:1.15; color:inherit; }
         #trendingArtists.expanded .ta-track { animation:none; width:100%; }
         #trendingArtists.expanded .ta-group { flex-wrap:wrap; justify-content:center; row-gap:1.4rem; padding-right:0; }
@@ -921,6 +924,7 @@
                             </div>
                             <div class="flex flex-wrap gap-2 shrink-0">
                                 <button id="djAnalyzeFastBtn" onclick="djAnalyzePendingCatalog('fast')" class="bg-slate-800 hover:bg-slate-700 text-white rounded-lg px-4 py-2.5 text-xs font-bold" title="Lee la key escrita en el nombre y en la etiqueta del MP3. No analiza el audio."><i class="fa-solid fa-bolt mr-1"></i>Leer nombres y etiquetas (rápido)</button><button id="djAnalyzeAllBtn" onclick="djAnalyzePendingCatalog()" class="bg-brand-crimson text-white rounded-lg px-4 py-2.5 text-xs font-bold">Analizar todo el catálogo</button>
+                                <button id="djExportAnalysisBtn" type="button" onclick="dbxExportAnalysis()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg px-4 py-2.5 text-xs font-bold" title="Descarga analisis.json para subirlo junto a index.html"><i class="fa-solid fa-file-export mr-1"></i>Exportar análisis</button>
                                 <button id="djAnalyzeAllStopBtn" onclick="djRequestStop()" class="hidden bg-rose-100 hover:bg-rose-200 text-rose-700 rounded-lg px-4 py-2.5 text-xs font-bold">Detener</button>
                             </div>
                         </div>
@@ -2103,7 +2107,7 @@ function filterByDj(name) {
                 if(start+4000<sourceLength) await new Promise(resolve=>setTimeout(resolve,0));
                 if(token!==dropboxRenderToken)return;
             }
-            if(keySortDir)rows.sort((a,b)=>a.title.localeCompare(b.title,'es',{numeric:true})*(keySortDir==='asc'?1:-1));
+            if(keySortDir){const dir=keySortDir==='asc'?1:-1;rows.sort((a,b)=>{const ra=camelotRank(a),rb=camelotRank(b);if(ra===null&&rb===null)return 0;if(ra===null)return 1;if(rb===null)return -1;return (ra-rb)*dir;});}
             if(token!==dropboxRenderToken)return;
             const pages=Math.max(1,Math.ceil(rows.length/TABLE_PAGE_SIZE));
             if(tablePage>pages)tablePage=pages;
@@ -2115,8 +2119,11 @@ function filterByDj(name) {
                 return;
             }
             tbody.innerHTML=pageRows.map(t=>{
+                const info=parseTrackInfo(t),typeList=trackTypes(t);
+                const ratingPill=info.rating?'<span class="'+(info.rating==='Dirty'?'bg-red-50 text-red-600 border-red-100':'bg-emerald-50 text-emerald-600 border-emerald-100')+' border font-semibold px-2 py-0.5 rounded-full text-[10px] leading-none whitespace-nowrap">'+info.rating+'</span>':'<span class="text-slate-300">—</span>';
+                const typeCell=typeList.length?'<div class="flex flex-wrap items-center justify-center gap-1">'+typeList.map(x=>'<button type="button" data-type="'+escapeHtml(x)+'" onclick="filterByType(this.dataset.type)" title="Filtrar: '+escapeHtml(x)+'" class="bg-blue-50 text-brand-crimson hover:bg-blue-100 font-semibold px-2 py-0.5 rounded-full text-[10px] leading-tight whitespace-nowrap">'+escapeHtml(x)+'</button>').join('')+'</div>':'<span class="text-slate-300">—</span>';
                 const id=JSON.stringify(t.id).replace(/\"/g,'&quot;'),genre=escapeHtml(t.genre||'Dropbox'),date=t.updYear?(t.updMonth?MESES[t.updMonth-1]+' '+t.updYear:String(t.updYear)):'';
-                return '<tr class="transition group hover:bg-slate-50"><td class="py-3 pl-6 pr-2 text-sm text-slate-400 whitespace-nowrap hidden md:table-cell">'+escapeHtml(date)+'</td><td class="py-3 px-2 text-center"><button onclick="playDropboxTrack('+id+')" aria-label="Reproducir" class="w-9 h-9 rounded-full bg-brand-crimson inline-flex items-center justify-center"><i class="fa-solid fa-play text-xs"></i></button></td><td class="py-3 pl-5 pr-5 min-w-0"><div class="catalog-song-title" title="'+escapeHtml(t.title)+'">'+escapeHtml(t.title)+'</div><div class="catalog-mobile-meta md:hidden">'+escapeHtml(date)+' · '+genre+'</div></td><td class="py-3 px-2 text-center hidden md:table-cell">—</td><td class="py-3 px-3 text-sm text-slate-500 text-center hidden md:table-cell">—</td><td class="py-3 px-2 text-center hidden md:table-cell">—</td><td class="py-3 px-2 text-center hidden lg:table-cell">—</td><td class="py-3 px-2 text-center hidden md:table-cell"><span class="inline-block bg-blue-50 text-brand-crimson font-semibold px-3 py-1 rounded-full text-[12px]">'+genre+'</span></td><td class="py-3 px-3 pr-5"><div class="flex items-center justify-center"><button onclick="downloadDropboxTrack('+id+')" title="Descargar desde Dropbox" class="w-9 h-9 rounded-full text-slate-600 hover:text-brand-crimson"><i class="fa-solid '+(hasMembership()?'fa-download':'fa-lock')+' text-lg"></i></button></div></td></tr>';
+                return '<tr class="transition group hover:bg-slate-50"><td class="py-3 pl-6 pr-2 text-sm text-slate-400 whitespace-nowrap hidden md:table-cell">'+escapeHtml(date)+'</td><td class="py-3 px-2 text-center"><button onclick="playDropboxTrack('+id+')" aria-label="Reproducir" class="w-9 h-9 rounded-full bg-brand-crimson inline-flex items-center justify-center"><i class="fa-solid fa-play text-xs"></i></button></td><td class="py-3 pl-5 pr-5 min-w-0"><div class="catalog-song-title" title="'+escapeHtml(t.title)+'">'+escapeHtml(t.title)+'</div><div class="catalog-mobile-meta md:hidden">'+escapeHtml(date)+' · '+genre+'</div></td><td class="py-3 px-2 text-center hidden md:table-cell">'+ratingPill+'</td><td class="py-3 px-3 text-sm text-slate-500 text-center hidden md:table-cell">'+(t.bpm?escapeHtml(t.bpm):'—')+'</td><td class="py-3 px-2 text-center hidden md:table-cell">'+keyPillHtml(t)+'</td><td class="py-3 px-2 text-center hidden lg:table-cell">'+typeCell+'</td><td class="py-3 px-2 text-center hidden md:table-cell"><span class="inline-block bg-blue-50 text-brand-crimson font-semibold px-3 py-1 rounded-full text-[12px]">'+genre+'</span></td><td class="py-3 px-3 pr-5"><div class="flex items-center justify-center"><button onclick="downloadDropboxTrack('+id+')" title="Descargar desde Dropbox" class="w-9 h-9 rounded-full text-slate-600 hover:text-brand-crimson"><i class="fa-solid '+(hasMembership()?'fa-download':'fa-lock')+' text-lg"></i></button></div></td></tr>';
             }).join('');
         }
         async function playDropboxTrack(id){
@@ -2501,9 +2508,37 @@ function filterByDj(name) {
         }
         if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initTrendingArtists); else initTrendingArtists();
 
+        // Canciones de un artista en el catálogo activo (Dropbox o VIP), solo audio.
         function taMatches(q) {
             const words = normalizeText(q).split(' ').filter(Boolean);
-            return allRemixes.map((t, i) => ({ t, i })).filter(x => !isVideoTrack(x.t) && words.every(w => (x.t._searchText || normalizeText([x.t.title, x.t.artist, x.t.genre].join(' '))).includes(w)));
+            if (!words.length) return [];
+            const list = catalogSourceTracks();
+            const out = [];
+            for (let i = 0; i < list.length; i++) {
+                const t = list[i];
+                if (isVideoTrack(t)) continue;
+                const hay = t._searchText || normalizeText([t.title, t.artist, t.genre].join(' '));
+                if (words.every(w => hay.includes(w))) out.push({ t, i });
+            }
+            return out;
+        }
+        // Cuenta las canciones de cada artista y lo muestra bajo su nombre (se recalcula cuando carga el catálogo).
+        function taUpdateCounts() {
+            const items = document.querySelectorAll('#trendingArtists .ta-item'); if (!items.length) return;
+            const list = catalogSourceTracks().filter(t => !isVideoTrack(t));
+            const cache = new Map();
+            items.forEach(b => {
+                const q = b.dataset.q || ''; let n = cache.get(q);
+                if (n === undefined) {
+                    const words = normalizeText(q).split(' ').filter(Boolean); n = 0;
+                    if (words.length) for (const t of list) { const hay = t._searchText || ''; if (words.every(w => hay.includes(w))) n++; }
+                    cache.set(q, n);
+                }
+                let c = b.querySelector('.ta-count');
+                if (!c) { c = document.createElement('span'); c.className = 'ta-count'; b.appendChild(c); }
+                c.textContent = list.length ? (n === 1 ? '1 canción' : n.toLocaleString('es-DO') + ' canciones') : '';
+                b.classList.toggle('ta-empty', !!list.length && n === 0);
+            });
         }
         function openTrendingArtist(btn) {
             const name = btn.dataset.name, q = btn.dataset.q;
@@ -2536,7 +2571,7 @@ function filterByDj(name) {
         function playTrendingArtistCurrent() {
             const m = taMatches(taActiveQuery);
             if (!m.length) { alert('No hay tracks disponibles para este artista.'); return; }
-            playTrack(m[0].i);
+            if (currentCatalogSource === 'dropbox') playDropboxTrack(m[0].t.id); else playTrack(m[0].i);
         }
 
         function handleSearch() {
@@ -2832,6 +2867,58 @@ async function sharedDropboxPublish(media,year,items,headers){
  if(!r.ok)throw new Error(j.error||('No se pudo publicar el índice '+year+'.'));
 }
 // Ruta de Dropbox: .../AÑO/01-ENERO/UPDATE 01 ENERO.../Género/archivo.mp3  →  update = carpeta de la semana, sub = carpetas de género
+// Resultados de análisis de audio de canciones de Dropbox (se guardan en este navegador).
+function dbxAnalysisLoad(){ try { return JSON.parse(localStorage.getItem('vip_dbx_analysis') || '{}') || {}; } catch (_) { return {}; } }
+let DBX_ANALYSIS = dbxAnalysisLoad(), dbxAnalysisTimer = null;
+function dbxAnalysisSave(){ clearTimeout(dbxAnalysisTimer); dbxAnalysisTimer = setTimeout(() => { try { localStorage.setItem('vip_dbx_analysis', JSON.stringify(DBX_ANALYSIS)); } catch (e) { console.warn('No se pudo guardar el análisis local:', e); } }, 800); }
+// ---- Análisis compartido sin base de datos: archivo analisis.json junto a index.html ----
+// El admin analiza, pulsa «Exportar análisis» y sube analisis.json a la carpeta de la web; todos los usuarios lo leen al abrir.
+let dbxRemoteBusy = false;
+function dbxQueuePush(){} function dbxFlushPush(){}
+async function dbxRemoteLoad(){
+ if(dbxRemoteBusy) return; dbxRemoteBusy = true;
+ try{
+  const r = await fetch(new URL('analisis.json', location.href).href, { cache: 'no-cache' });
+  if(!r.ok) return;
+  const data = await r.json().catch(() => null);
+  const keys = data && data.keys && typeof data.keys === 'object' ? data.keys : null;
+  if(!keys) return;
+  let n = 0;
+  for(const id in keys){ const v = keys[id]; if(Array.isArray(v) && v[0] && !(DBX_ANALYSIS[id] && DBX_ANALYSIS[id].c)){ DBX_ANALYSIS[id] = Object.assign({}, DBX_ANALYSIS[id], { c: v[0], m: v[1] || '' }); n++; } }
+  if(!n) return;
+  dbxAnalysisSave();
+  [dropboxAudioRemixes, dropboxVideoRemixes].forEach(l => l.forEach(t => { if(keys[t.id]){ dbxApplyNameData(t); t._searchText = normalizeText([t.title, t.genre, t.dropboxName, t.updYear, t.updMonth ? MESES[t.updMonth - 1] : '', t.camelotKey, t.bpm ? t.bpm + ' bpm' : ''].join(' ')); } }));
+  try{ renderTracksTable(); }catch(_){}
+  try{ djAnalyzeRefreshUI(); }catch(_){}
+ }catch(e){ console.warn('analisis.json no disponible:', e && e.message || e); }
+ finally{ dbxRemoteBusy = false; }
+}
+function dbxExportAnalysis(){
+ const keys = {}; let n = 0;
+ for(const id in DBX_ANALYSIS){ const v = DBX_ANALYSIS[id]; if(v && v.c){ keys[id] = [v.c, v.m || '']; n++; } }
+ if(!n){ alert('Todavía no hay keys analizadas para exportar. Primero corre el análisis en DJ Studio.'); return; }
+ const blob = new Blob([JSON.stringify({ v: 1, updated: new Date().toISOString(), keys })], { type: 'application/json' });
+ const url = URL.createObjectURL(blob), a = document.createElement('a');
+ a.href = url; a.download = 'analisis.json'; document.body.appendChild(a); a.click(); a.remove();
+ setTimeout(() => URL.revokeObjectURL(url), 30000);
+ alert(n.toLocaleString('es-DO') + ' keys exportadas en analisis.json.\n\nSúbelo a Netlify en la misma carpeta que index.html (reemplazando el anterior) para que todos las vean.');
+}
+// Key y BPM que ya vienen escritos en el nombre del archivo; si el análisis guardado tiene la key, tiene prioridad.
+function dbxApplyNameData(t){
+ try{
+  const saved = DBX_ANALYSIS[t.id];
+  let k = saved && saved.c ? { musicalKey: saved.m || '', camelotKey: saved.c } : null;
+  if(!k && typeof djKeyFromName === 'function') k = djKeyFromName(t.title) || djKeyFromName(t.dropboxName);
+  if(k){ t.musicalKey = k.musicalKey || ''; t.camelotKey = k.camelotKey || ''; t.keyStatus = 'analyzed'; }
+  const name = String(t.title || '');
+  let b = name.match(/(?:^|[\s\-(\[])(\d{2,3})\s?bpm\b/i);
+  let bpm = b ? Number(b[1]) : (saved && saved.b) || 0;
+  if(!bpm){ b = name.match(/\s(\d{2,3})$/); if(b && Number(b[1]) >= 60 && Number(b[1]) <= 210) bpm = Number(b[1]); }
+  if(bpm) t.bpm = bpm;
+  t._info = null; t._types = null;
+ }catch(_){}
+ return t;
+}
 function dbxUpdateInfo(path){
  try{
   const segs=String(path||'').split('/').filter(Boolean);
@@ -2841,6 +2928,7 @@ function dbxUpdateInfo(path){
   return {name:fix(segs[yi+2]),sub:segs.slice(yi+3,-1).join('/')};
  }catch(_){return {name:'',sub:''};}
 }
+console.log('VIP build 2026-12-12-r8');
 async function loadDropboxCatalog(force=false) {
  const media=currentMode==='video'?'video':'audio', root='/vipremixestools.com/'+(media==='video'?'Video':'Audio');
  const loaded=media==='video'?dropboxVideoLoaded:dropboxAudioLoaded, loading=media==='video'?dropboxVideoLoading:dropboxAudioLoading;
@@ -2864,7 +2952,7 @@ async function loadDropboxCatalog(force=false) {
    const years=[2023,2024,2025,2026];
    const toTracks=items=>items.map(x=>{
     const year=Number(x.year)||0,month=Number(x.month)||0,dbxUpd=dbxUpdateInfo(x.path),t={id:'dbx:'+x.id,source:'dropbox',title:x.label||x.name||'Sin título',artist:'',remixer:'',portal:'',genre:x.genre||'Dropbox',bpm:null,date:'',path:'dropbox:'+x.path,ext:(x.ext||'mp3').toLowerCase(),fileSize:Number(x.size)||0,musicalKey:'',camelotKey:'',duration:null,keyStatus:'pending',rating:'',ratingStatus:'',popularity:0,releaseDate:'',popStatus:'',popMatched:'',catalogVersion:'',updYear:year,updMonth:month,updName:dbxUpd.name,updSub:dbxUpd.sub,coverUrl:DEFAULT_COVER,isVip:true,isFavorite:false,dropboxName:x.name||''};
-    t._searchText=normalizeText([t.title,t.genre,t.dropboxName,year,month?MESES[month-1]:''].join(' '));return t;
+    dbxApplyNameData(t);t._searchText=normalizeText([t.title,t.genre,t.dropboxName,year,month?MESES[month-1]:'',t.camelotKey,t.bpm?t.bpm+' bpm':''].join(' '));return t;
    });
    // Los miembros leen el índice común del servidor; no escanean carpetas de Dropbox.
    if(!isAdmin){
@@ -2983,7 +3071,8 @@ async function loadDropboxCatalog(force=false) {
   }catch(e){console.error('loadDropboxCatalog:',e);if(status && isAdmin)status.textContent='No se pudo conectar con Dropbox ('+media+'): '+e.message;throw e;}
   finally{if(media==='video')dropboxVideoLoading=null;else dropboxAudioLoading=null;}
  })();
- if(media==='video')dropboxVideoLoading=task;else dropboxAudioLoading=task;return task;
+ if(media==='video')dropboxVideoLoading=task;else dropboxAudioLoading=task;
+ task.then(()=>{try{taUpdateCounts();}catch(_){}try{dbxRemoteLoad();}catch(_){}}).catch(()=>{});return task;
 }
 function catalogSourceTracks(){return currentCatalogSource==='dropbox'?currentDropboxTracks():allRemixes;}
 function applyCatalogSourcePermission(){
@@ -3380,6 +3469,7 @@ async function handleLoginSubmit(e) {
     document.getElementById('loginMsg').classList.add('hidden');
     if (!sb || !configured) { showAuthMsg('loginMsg', 'El servicio de acceso no está configurado. Inténtalo más tarde.', false); return; }
     btn.disabled = true; btn.textContent = 'Entrando…';
+    console.log('[VIP] Enviando login a Supabase…');
     try {
         const authResult = await Promise.race([
             sb.auth.signInWithPassword({ email, password: loginPassword.value }),
@@ -3401,10 +3491,17 @@ async function handleLoginSubmit(e) {
             }
             return;
         }
-        await loadSession();
+        console.log('[VIP] Login correcto; cargando sesión…');
+        // La sesión ya existe: se cierra el modal y se entra de inmediato. Perfil y catálogo cargan en segundo plano
+        // (antes la pantalla esperaba a loadSession y, si algo tardaba, parecía que el login se quedaba cargando).
         loginPassword.value = '';
         closeLoginModal();
-        goToCatalog();
+        try { goToCatalog(); } catch (navErr) { console.error('goToCatalog:', navErr); }
+        Promise.race([
+            loadSession(),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('loadSession tardó más de 30 s')), 30000))
+        ]).then(() => console.log('[VIP] Sesión cargada.'))
+          .catch(err => console.error('[VIP] loadSession tras el login:', err));
     } catch (e) {
         console.error('Login submit:', e);
         showAuthMsg('loginMsg', e && e.message ? e.message : 'No se pudo iniciar sesión. Inténtalo de nuevo.', false);
@@ -4608,9 +4705,10 @@ async function djAnalyzeCatalogVersions(){
  const btn=document.getElementById('djVersionAnalyzeBtn'),summary=document.getElementById('djVersionAnalyzeSummary'),notice=document.getElementById('djVersionAnalyzeNotice');
  if(btn){btn.disabled=true;btn.innerHTML='<i class="fa-solid fa-spinner fa-spin mr-1"></i>Analizando…';}
  let detected=0,missing=0,saved=0;const counts={},updates=[];
+ const POOL=djKeyPool(),isDbx=!!(POOL.length&&POOL[0].source==='dropbox');
  try{
   // Primero detecta las versiones de todo el catálogo y las refleja inmediatamente en la tabla.
-  for(const track of allRemixes){
+  for(const track of POOL){
    if(isVideoTrack(track))continue;
    track._info=null;
    const info=parseTrackInfo(track);
@@ -4628,6 +4726,12 @@ async function djAnalyzeCatalogVersions(){
   }
   renderTracksTable();
   if(typeof djBatchSearch==='function' && document.getElementById('djBatchResults'))djBatchSearch();
+  if(isDbx){
+   const dd=Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([name,n])=>`${name}: ${n}`).join(' · ');
+   if(summary)summary.textContent=`Análisis terminado: ${detected} de ${POOL.length} canciones de Dropbox con versión detectada · ${missing} sin coincidencia.`;
+   if(notice)notice.textContent=dd||'No se encontraron nombres de versión reconocidos.';
+   return;
+  }
   if(summary)summary.textContent=`Detectadas ${detected} versiones. Guardando en el catálogo…`;
   // Guarda en tracks.version agrupando por etiqueta: un update por lote de ids con la misma versión
   // (en vez de un update por track), con reintentos, para evitar "TypeError: Load failed" en Safari.
@@ -4663,15 +4767,17 @@ async function djAnalyzeCatalogVersions(){
  }finally{if(btn){btn.disabled=false;btn.innerHTML='<i class="fa-solid fa-rotate mr-1"></i>Volver a analizar';}}
 }
 
+// Canciones sobre las que trabaja el análisis: las de Dropbox (catálogo actual) o, si no hay, las del catálogo VIP.
+function djKeyPool(){ const d = (typeof dropboxAudioRemixes !== 'undefined' && dropboxAudioRemixes.length) ? dropboxAudioRemixes.filter(t => !isVideoTrack(t)) : null; return d && d.length ? d : allRemixes; }
 function djAnalyzeRefreshUI(){
  const popCard=document.getElementById('djPopCard');if(popCard){popCard.classList.toggle('hidden',!isAdmin);if(isAdmin)djPopRefreshSummary();}
  const versionCard=document.getElementById('djVersionAnalyzeCard');if(versionCard)versionCard.classList.toggle('hidden',!isAdmin);
  const oldschoolCard=document.getElementById('djOldschoolAnalyzeCard');if(oldschoolCard)oldschoolCard.classList.toggle('hidden',!isAdmin);
  const card=document.getElementById('djAnalyzeCard');if(!card)return;
  card.classList.toggle('hidden',!isAdmin);if(!isAdmin)return;
- const total=allRemixes.length,withKey=allRemixes.filter(t=>t.musicalKey).length,pct=total?Math.round(withKey/total*100):0;
+ const POOL=djKeyPool(),total=POOL.length,withKey=POOL.filter(t=>t.musicalKey).length,pct=total?Math.round(withKey/total*100):0;
  const sum=document.getElementById('djAnalyzeSummary'),pc=document.getElementById('djAnalyzePct'),bar=document.getElementById('djAnalyzeBar');
- const pend=allRemixes.filter(t=>!t.musicalKey).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||a.title.localeCompare(b.title));
+ const pend=POOL.filter(t=>!t.musicalKey).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||a.title.localeCompare(b.title));
  if(sum)sum.textContent=pend.length?`${pend.length} pendientes por analizar`:'Sin pendientes: todo tiene tonalidad';
  const pl=document.getElementById('djPendingList');
  if(pl){const MAX=200;pl.innerHTML=pend.slice(0,MAX).map(t=>`<div class="flex items-center justify-between gap-2 border border-brand-border rounded-lg px-3 py-1.5"><span class="min-w-0 truncate" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</span><span class="shrink-0 text-slate-400">${escapeHtml(t.genre||'Sin género')}</span></div>`).join('')+(pend.length>MAX?`<p class="text-slate-400 px-1">Mostrando ${MAX} de ${pend.length}. Al analizar, se procesan todas.</p>`:'');}
@@ -4847,7 +4953,7 @@ async function djAnalyzePendingCatalog(mode){
  const notice={set textContent(v){if(keyNotice)keyNotice.textContent=v;if(allNotice)allNotice.textContent=v;djAnalyzeRefreshUI();}};
  const btn={set disabled(v){ids.forEach(b=>{b.disabled=v;if(v)b.dataset.busy='1';else delete b.dataset.busy;});}};
  const stopBtn={classList:{add(c){stops.forEach(b=>b.classList.add(c));},remove(c){stops.forEach(b=>b.classList.remove(c));}}};
- const pending=allRemixes.filter(t=>!t.musicalKey);
+ const pending=djKeyPool().filter(t=>!t.musicalKey);
  if(!pending.length){notice.textContent='Todo el catálogo ya tiene tonalidad registrada.';return;}
  const q=mode==='fast'?`Se leerá la key escrita en el nombre y en la etiqueta de ${pending.length} remixes sin tonalidad (rápido, no analiza el audio). Lo encontrado se guarda al instante. ¿Continuar?`:`Se procesarán ${pending.length} remixes sin tonalidad: primero nombres, luego etiquetas y al final el audio de los que falten (${DJ_ANALYZE_CONCURRENCY} a la vez). Deja esta pestaña abierta; si la detienes, lo ya guardado se conserva. ¿Continuar?`;
  if(!confirm(q))return;
@@ -4867,6 +4973,10 @@ async function djAnalyzePendingCatalog(mode){
  const progress=()=>{if(finished||djAnalyzeStop)return;notice.textContent=text();};
  const startPhase=(name,total)=>{phase=name;pd=0;pt=total;ps=phaseStart();progress();};
  const saveKey=async(t,d)=>{
+  if(t.source==='dropbox'){
+   DBX_ANALYSIS[t.id]=Object.assign({},DBX_ANALYSIS[t.id],{c:d.camelotKey,m:d.musicalKey});dbxAnalysisSave();
+   Object.assign(t,{musicalKey:d.musicalKey,camelotKey:d.camelotKey,keyStatus:'analyzed'});if(!d.partial)t.duration=d.duration;ok++;bySrc[d.source||'audio']++;return;
+  }
   const upd={musical_key:d.musicalKey,camelot_key:d.camelotKey,key_analysis_status:'analyzed',key_analyzed_at:new Date().toISOString()};
   if(!d.partial)upd.duration_seconds=d.duration; // en análisis parcial la duración no es la real
   const {error}=await sb.from('tracks').update(upd).eq('id',t.id);
@@ -4915,7 +5025,7 @@ async function djAnalyzePendingCatalog(mode){
   finished=true;djStopGraceResolve=null;if(statusTimer)clearInterval(statusTimer);
   btn.disabled=false;stopBtn.classList.add('hidden');try{if(wake)wake.release();}catch(_){}
   djPopulateSelectors();djBatchSearch();renderTracksTable();updateSummaryCounts();
-  const left=allRemixes.filter(t=>!t.musicalKey).length;
+  const left=djKeyPool().filter(t=>!t.musicalKey).length;
   let msg=abortMsg||`${djAnalyzeStop?'Detenido. Se guardaron':'Terminado:'} ${ok} key(s) (${bySrc.nombre} por nombre, ${bySrc.etiqueta} por etiqueta, ${bySrc.audio} por audio), ${fail} con error. Sin tonalidad aún: ${left}.`;
   if(!abortMsg&&tagOff)msg+=' Las etiquetas no se pudieron leer: el almacenamiento no acepta descargas parciales.';
   if(!abortMsg&&failures.length)msg+=` Primer error: "${failures[0].title}" → ${failures[0].reason}`;
