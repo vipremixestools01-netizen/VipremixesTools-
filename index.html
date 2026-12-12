@@ -2781,7 +2781,7 @@ async function sharedDropboxPublish(media,year,items,headers){
   if(check.ok&&Array.isArray(meta.items)&&Number(meta.total)===items.length)return;
  }catch(_){}
  const uploadId='idx_'+year+'_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);
- const size=500,chunks=Math.ceil(items.length/size);
+ const size=2000,chunks=Math.ceil(items.length/size);
  for(let i=0;i<chunks;i++){
   const r=await fetch('/.netlify/functions/dropbox-shared-catalog',{method:'POST',headers:{'Content-Type':'application/json',...headers},body:JSON.stringify({action:'publish-chunk',media,year,uploadId,index:i,items:items.slice(i*size,(i+1)*size)})});
   const j=await r.json().catch(()=>({}));
