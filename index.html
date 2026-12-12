@@ -3040,11 +3040,29 @@ async function loadSession() {
     const { data: { session } } = await sb.auth.getSession();
     currentUser = null; isAdmin = false;
     if (session) {
-        const profileResult = await Promise.race([
-            sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle(),
-            new Promise((_, reject) => setTimeout(() => reject(new Error('No se pudo verificar tu perfil a tiempo. Comprueba tu conexión e inténtalo otra vez.')), 12000))
-        ]);
-        const { data: p } = profileResult;
+        // Un perfil lento nunca debe detener el inicio ni dejar el catálogo vacío.
+        const profileRequest = sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
+        let p = null;
+        try {
+            const profileResult = await Promise.race([
+                profileRequest,
+                new Promise((_, reject) => setTimeout(() => reject(new Error('Tiempo de espera al consultar el perfil')), 12000))
+            ]);
+            p = profileResult && profileResult.data ? profileResult.data : null;
+        } catch (profileError) {
+            console.warn('Perfil temporalmente lento; se continúa cargando la web:', profileError);
+            // Si el perfil llega tarde, actualizar permisos sin bloquear la web.
+            profileRequest.then(({ data, error }) => {
+                if (error || !data || !currentUser || currentUser.id !== session.user.id) return;
+                currentUser = { id: session.user.id, username: data.username || session.user.email, membershipExpires: data.membership_expires };
+                isAdmin = !!data.is_admin;
+                safeRun('Cabecera de usuario', updateAuthHeader);
+                applyCatalogSourcePermission();
+                if (isAdmin && !currentDropboxTracks().length) {
+                    loadDropboxCatalog(true).catch(e => console.warn('Carga del catálogo administrador:', e));
+                }
+            }).catch(e => console.warn('No se pudo recuperar el perfil:', e));
+        }
         currentUser = { id: session.user.id, username: (p && p.username) || session.user.email, membershipExpires: p && p.membership_expires };
         isAdmin = !!(p && p.is_admin);
     }
