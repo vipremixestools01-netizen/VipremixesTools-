@@ -85,7 +85,7 @@ exports.handler = async event => {
       const store = await catalogStore(event);
       if (body.action === 'publish-chunk') {
         const year = Number(body.year), uploadId = String(body.uploadId || ''), index = Number(body.index), items = body.items;
-        if (!Number.isInteger(year) || year < 2014 || year > 2026 || !/^[a-zA-Z0-9_-]{8,80}$/.test(uploadId) || !Number.isInteger(index) || index < 0 || !Array.isArray(items) || items.length > 500) return reply(400, { error: 'Bloque de publicación inválido.' });
+        if (!Number.isInteger(year) || year < 2014 || year > 2026 || !/^[a-zA-Z0-9_-]{8,80}$/.test(uploadId) || !Number.isInteger(index) || index < 0 || !Array.isArray(items) || items.length > 2000) return reply(400, { error: 'Bloque de publicación inválido.' });
         const root = '/vipremixestools.com/' + (media === 'video' ? 'Video' : 'Audio') + '/' + year;
         for (const item of items) if (!item || typeof item.path !== 'string' || !item.path.toLowerCase().startsWith(root.toLowerCase() + '/')) return reply(400, { error: 'Ruta fuera del año autorizado.' });
         await store.setJSON(media + ':' + year + ':stage:' + uploadId + ':' + index, { items });
