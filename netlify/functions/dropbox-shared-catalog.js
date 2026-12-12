@@ -55,7 +55,7 @@ exports.handler = async event => {
       const meta = await store.get(media + ':' + year + ':meta', { type: 'json', consistency: 'eventual' });
       // Nunca devolver un año completo: Netlify limita las respuestas Lambda a unos 6 MB.
       const offset = Math.max(0, Number.parseInt(q.offset || '0', 10) || 0);
-      const limit = Math.min(250, Math.max(1, Number.parseInt(q.limit || '250', 10) || 250));
+      const limit = Math.min(1000, Math.max(1, Number.parseInt(q.limit || '1000', 10) || 1000));
       if (meta && Number.isInteger(meta.chunks)) {
         const total = Math.max(0, Number(meta.count) || 0);
         if (offset >= total) return reply(200, { media, year, items: [], total, nextOffset: null, hasMore: false, ready: !!(ready && ready.ready), updatedAt: meta.updatedAt || null });
