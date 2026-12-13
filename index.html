@@ -22,7 +22,7 @@
             });
         })();
     </script>
-    <meta name="build" content="2026-12-12-r13">
+    <meta name="build" content="2026-12-13-r15">
     <title>VIPREMIXESTOOLS - Portal & Record Pool</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -681,7 +681,6 @@
     </header>
     <nav class="lg:hidden flex items-center justify-around bg-white border-b border-brand-border text-xs font-semibold text-slate-700 py-2.5">
         <a href="#" onclick="event.preventDefault();resetFilters()">Catálogo</a>
-        <a href="#" onclick="event.preventDefault();toggleGenreNav(event)">Géneros</a>
         <a href="#" onclick="event.preventDefault();filterTop50()">Top</a>
         <a href="#" onclick="event.preventDefault();showUpdatesView()">Updates Audio</a>
         <a href="#" onclick="event.preventDefault();showPlansView()">Membresías</a>
@@ -689,6 +688,26 @@
         <a href="#" onclick="event.preventDefault();joinWhatsAppGroup()" data-wa-group style="display:none;color:#128C7E"><i class="fa-brands fa-whatsapp"></i> Grupo</a>
         <a href="#" id="djStudioNavLinkMobile" onclick="event.preventDefault();showDJStudioView()">DJ Studio</a>
     </nav>
+    <div id="mobileFilters" class="lg:hidden flex flex-wrap items-center justify-center gap-x-5 gap-y-1 px-3 py-1 bg-white border-b border-brand-border text-xs font-semibold text-slate-800"></div>
+    <script>
+    /* En pantallas pequeñas, los mismos filtros del encabezado pasan a una fila debajo del menú. */
+    (function () {
+        var bar = document.getElementById('mobileFilters'), mq = window.matchMedia('(max-width:1023px)');
+        var items = ['monthFilterWrap', 'genreNavWrap', 'typeFilterWrap', 'ratingFilterWrap'].map(function (id) {
+            var el = document.getElementById(id), mark = document.createComment(id);
+            el.parentNode.insertBefore(mark, el);
+            return { el: el, mark: mark };
+        });
+        function place() {
+            items.forEach(function (it) {
+                if (mq.matches) bar.appendChild(it.el);
+                else it.mark.parentNode.insertBefore(it.el, it.mark.nextSibling);
+            });
+        }
+        if (mq.addEventListener) mq.addEventListener('change', place); else mq.addListener(place);
+        place();
+    })();
+    </script>
 
     <!-- MAIN APP LAYOUT -->
     <div class="flex-1 flex flex-col lg:flex-row">
@@ -2098,6 +2117,14 @@ function filterByDj(name) {
         }
 
         let dropboxRenderToken = 0;
+        // Lo subido desde esta fecha muestra el día exacto; el archivo anterior sigue mostrando mes y año.
+        const UPLOAD_DATE_FROM = Date.parse('2026-12-01T00:00:00');
+        function uploadTime(t) { const n = Date.parse(t.uploadedAt || ''); return n >= UPLOAD_DATE_FROM ? n : 0; }
+        function dropboxDateLabel(t) {
+            const n = uploadTime(t);
+            if (n) { const d = new Date(n); return d.getDate() + ' ' + MESES[d.getMonth()] + ' ' + d.getFullYear(); }
+            return t.updYear ? (t.updMonth ? MESES[t.updMonth - 1] + ' ' + t.updYear : String(t.updYear)) : '';
+        }
         async function renderDropboxTracksTable(){
             const token=++dropboxRenderToken;
             renderRatingFilter();renderTypeFilter();
@@ -2121,7 +2148,7 @@ function filterByDj(name) {
                 if(token!==dropboxRenderToken)return;
             }
             const orden=new Map(rows.map(t=>[t,String(trackYear(t)||'0000')+String(trackMonth(t)||'00').padStart(2,'0')]));
-            rows.sort((a,b)=>orden.get(b).localeCompare(orden.get(a)));
+            rows.sort((a,b)=>orden.get(b).localeCompare(orden.get(a))||uploadTime(b)-uploadTime(a));
             if(keySortDir){const dir=keySortDir==='asc'?1:-1;rows.sort((a,b)=>{const ra=camelotRank(a),rb=camelotRank(b);if(ra===null&&rb===null)return 0;if(ra===null)return 1;if(rb===null)return -1;return (ra-rb)*dir;});}
             if(token!==dropboxRenderToken)return;
             const pages=Math.max(1,Math.ceil(rows.length/TABLE_PAGE_SIZE));
@@ -2137,7 +2164,7 @@ function filterByDj(name) {
                 const info=parseTrackInfo(t),typeList=trackTypes(t);
                 const ratingPill=info.rating?'<span class="'+(info.rating==='Dirty'?'bg-red-50 text-red-600 border-red-100':'bg-emerald-50 text-emerald-600 border-emerald-100')+' border font-semibold px-2 py-0.5 rounded-full text-[10px] leading-none whitespace-nowrap">'+info.rating+'</span>':'<span class="text-slate-300">—</span>';
                 const typeCell=typeList.length?'<div class="flex flex-wrap items-center justify-center gap-1">'+typeList.map(x=>'<button type="button" data-type="'+escapeHtml(x)+'" onclick="filterByType(this.dataset.type)" title="Filtrar: '+escapeHtml(x)+'" class="bg-blue-50 text-brand-crimson hover:bg-blue-100 font-semibold px-2 py-0.5 rounded-full text-[10px] leading-tight whitespace-nowrap">'+escapeHtml(x)+'</button>').join('')+'</div>':'<span class="text-slate-300">—</span>';
-                const id=JSON.stringify(t.id).replace(/\"/g,'&quot;'),genre=escapeHtml(t.genre||'Dropbox'),date=t.updYear?(t.updMonth?MESES[t.updMonth-1]+' '+t.updYear:String(t.updYear)):'';
+                const id=JSON.stringify(t.id).replace(/\"/g,'&quot;'),genre=escapeHtml(t.genre||'Dropbox'),date=dropboxDateLabel(t);
                 return '<tr class="transition group hover:bg-slate-50"><td class="py-3 pl-6 pr-2 text-sm text-slate-400 whitespace-nowrap hidden md:table-cell">'+escapeHtml(date)+'</td><td class="py-3 px-2 text-center"><button onclick="playDropboxTrack('+id+')" aria-label="Reproducir" class="w-9 h-9 rounded-full bg-brand-crimson inline-flex items-center justify-center"><i class="fa-solid fa-play text-xs"></i></button></td><td class="py-3 pl-5 pr-5 min-w-0"><div class="catalog-song-title" title="'+escapeHtml(t.title)+'">'+escapeHtml(t.title)+'</div><div class="catalog-mobile-meta md:hidden">'+escapeHtml(date)+' · '+genre+'</div></td><td class="py-3 px-2 text-center hidden md:table-cell">'+ratingPill+'</td><td class="py-3 px-3 text-sm text-slate-500 text-center hidden md:table-cell">'+(t.bpm?escapeHtml(t.bpm):'—')+'</td><td class="py-3 px-2 text-center hidden md:table-cell">'+keyPillHtml(t)+'</td><td class="py-3 px-2 text-center hidden lg:table-cell">'+typeCell+'</td><td class="py-3 px-2 text-center hidden md:table-cell"><span class="inline-block bg-blue-50 text-brand-crimson font-semibold px-3 py-1 rounded-full text-[12px]">'+genre+'</span></td><td class="py-3 px-3 pr-5"><div class="flex items-center justify-center"><button onclick="downloadDropboxTrack('+id+')" title="Descargar desde Dropbox" class="w-9 h-9 rounded-full text-slate-600 hover:text-brand-crimson"><i class="fa-solid '+(hasMembership()?'fa-download':'fa-lock')+' text-lg"></i></button></div></td></tr>';
             }).join('');
         }
@@ -2961,7 +2988,7 @@ function dbxUpdateInfo(path){
   return {name:fix(segs[yi+2]),sub:segs.slice(yi+3,-1).join('/')};
  }catch(_){return {name:'',sub:''};}
 }
-console.log('VIP build 2026-12-12-r13');
+console.log('VIP build 2026-12-13-r15');
 async function loadDropboxCatalog(force=false) {
  const media=currentMode==='video'?'video':'audio', root='/vipremixestools.com/'+(media==='video'?'Video':'Audio');
  const loaded=media==='video'?dropboxVideoLoaded:dropboxAudioLoaded, loading=media==='video'?dropboxVideoLoading:dropboxAudioLoading;
@@ -2982,9 +3009,10 @@ async function loadDropboxCatalog(force=false) {
    const headers={};try{const {data:{session}}=await sb.auth.getSession();if(session)headers.Authorization='Bearer '+session.access_token;}catch(_){}
    let totalLoaded=0;
    if(media==='video')dropboxVideoRemixes=[];else dropboxAudioRemixes=[];
-   const years=[2023,2024,2025,2026];
+   const lastYear=Math.min(2027,Math.max(2026,new Date().getFullYear()));
+   const years=Array.from({length:lastYear-2022},(_,i)=>2023+i);
    const toTracks=items=>items.map(x=>{
-    const year=Number(x.year)||0,month=Number(x.month)||0,dbxUpd=dbxUpdateInfo(x.path),t={id:'dbx:'+x.id,source:'dropbox',title:x.label||x.name||'Sin título',artist:'',remixer:'',portal:'',genre:x.genre||'Dropbox',bpm:null,date:'',path:'dropbox:'+x.path,ext:String(x.ext||(/\.([a-z0-9]{2,4})$/i.exec(x.name||x.path||'')||[])[1]||(media==='video'?'mp4':'mp3')).replace(/^\./,'').toLowerCase(),fileSize:Number(x.size)||0,musicalKey:'',camelotKey:'',duration:null,keyStatus:'pending',rating:'',ratingStatus:'',popularity:0,releaseDate:'',popStatus:'',popMatched:'',catalogVersion:'',updYear:year,updMonth:month,updName:dbxUpd.name,updSub:dbxUpd.sub,coverUrl:DEFAULT_COVER,isVip:true,isFavorite:false,dropboxName:x.name||''};
+    const year=Number(x.year)||0,month=Number(x.month)||0,dbxUpd=dbxUpdateInfo(x.path),t={id:'dbx:'+x.id,source:'dropbox',title:x.label||x.name||'Sin título',artist:'',remixer:'',portal:'',genre:x.genre||'Dropbox',bpm:null,date:'',uploadedAt:x.modified||'',path:'dropbox:'+x.path,ext:String(x.ext||(/\.([a-z0-9]{2,4})$/i.exec(x.name||x.path||'')||[])[1]||(media==='video'?'mp4':'mp3')).replace(/^\./,'').toLowerCase(),fileSize:Number(x.size)||0,musicalKey:'',camelotKey:'',duration:null,keyStatus:'pending',rating:'',ratingStatus:'',popularity:0,releaseDate:'',popStatus:'',popMatched:'',catalogVersion:'',updYear:year,updMonth:month,updName:dbxUpd.name,updSub:dbxUpd.sub,coverUrl:DEFAULT_COVER,isVip:true,isFavorite:false,dropboxName:x.name||''};
     dbxApplyNameData(t);t._searchText=normalizeText([t.title,t.genre,t.dropboxName,year,month?MESES[month-1]:'',t.camelotKey,t.bpm?t.bpm+' bpm':'',t.rating,...trackTypes(t)].join(' '));return t;
    });
    // Los miembros leen el índice común del servidor; no escanean carpetas de Dropbox.
@@ -2994,7 +3022,7 @@ async function loadDropboxCatalog(force=false) {
     const yrResponse=await fetch('/.netlify/functions/dropbox-shared-catalog?action=years&media='+media,{cache:'no-store'});
     const yrData=await yrResponse.json().catch(()=>({}));
     if(!yrResponse.ok||!Array.isArray(yrData.years))throw new Error(yrData.error||'No se pudieron consultar los años publicados del catálogo.');
-    const availableYears=yrData.years.map(x=>Number(x.year)).filter(y=>Number.isInteger(y)&&y>=2023&&y<=2026).sort((a,b)=>b-a);
+    const availableYears=yrData.years.map(x=>Number(x.year)).filter(y=>Number.isInteger(y)&&y>=2023&&y<=2027).sort((a,b)=>b-a);
     const target=media==='video'?dropboxVideoRemixes:dropboxAudioRemixes;
     target.length=0;
     if(status)status.textContent='Cargando catálogo';
@@ -3057,7 +3085,7 @@ async function loadDropboxCatalog(force=false) {
      const page=await listFolderPage(root,rootCursor);
      (page.folders||[]).forEach(path=>{
       const name=String(path).split('/').filter(Boolean).pop();
-      if(/^202[3-6]$/.test(name))yearFolders.set(Number(name),path);
+      if(/^202[3-7]$/.test(name))yearFolders.set(Number(name),path);
      });
      rootCursor=page.has_more&&page.cursor?page.cursor:'';
     }while(rootCursor);
@@ -3065,7 +3093,7 @@ async function loadDropboxCatalog(force=false) {
    // Restaura años guardados y escanea exclusivamente los que aún no tienen caché.
    // Si Dropbox no devuelve una carpeta de año, jamás publicar []: eso borraría la copia compartida existente.
    const missingDropboxYears=[];
-   for(let year=2023;year<=2026;year++){
+   for(const year of years){
     let yearItems=cachedYears.get(year);
     if(!Array.isArray(yearItems)){
      const yearRoot=yearFolders.get(year);if(!yearRoot){missingDropboxYears.push(year);console.warn('Dropbox no devolvió la carpeta del año '+year+' dentro de '+root);if(status)status.textContent='Cargando catálogo';continue;}
