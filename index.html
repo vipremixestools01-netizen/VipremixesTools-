@@ -22,7 +22,7 @@
             });
         })();
     </script>
-    <meta name="build" content="2026-12-13-r15">
+    <meta name="build" content="2026-12-13-r16">
     <title>VIPREMIXESTOOLS - Portal & Record Pool</title>
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -2121,9 +2121,13 @@ function filterByDj(name) {
         const UPLOAD_DATE_FROM = Date.parse('2026-12-01T00:00:00');
         function uploadTime(t) { const n = Date.parse(t.uploadedAt || ''); return n >= UPLOAD_DATE_FROM ? n : 0; }
         function dropboxDateLabel(t) {
+            const M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
             const n = uploadTime(t);
-            if (n) { const d = new Date(n); return d.getDate() + ' ' + MESES[d.getMonth()] + ' ' + d.getFullYear(); }
-            return t.updYear ? (t.updMonth ? MESES[t.updMonth - 1] + ' ' + t.updYear : String(t.updYear)) : '';
+            if (n) {
+                const d = new Date(n), year = d.getFullYear();
+                return d.getDate() + ' ' + M[d.getMonth()] + (year === new Date().getFullYear() ? '' : ' ' + year);
+            }
+            return t.updYear ? (t.updMonth ? M[t.updMonth - 1] + ' ' + t.updYear : String(t.updYear)) : '';
         }
         async function renderDropboxTracksTable(){
             const token=++dropboxRenderToken;
@@ -2988,7 +2992,7 @@ function dbxUpdateInfo(path){
   return {name:fix(segs[yi+2]),sub:segs.slice(yi+3,-1).join('/')};
  }catch(_){return {name:'',sub:''};}
 }
-console.log('VIP build 2026-12-13-r15');
+console.log('VIP build 2026-12-13-r16');
 async function loadDropboxCatalog(force=false) {
  const media=currentMode==='video'?'video':'audio', root='/vipremixestools.com/'+(media==='video'?'Video':'Audio');
  const loaded=media==='video'?dropboxVideoLoaded:dropboxAudioLoaded, loading=media==='video'?dropboxVideoLoading:dropboxAudioLoading;
