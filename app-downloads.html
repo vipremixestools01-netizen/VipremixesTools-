@@ -29,6 +29,28 @@ h1{font-size:clamp(2.5rem,7vw,5rem);line-height:.98;margin:16px 0;font-weight:95
 <article class="card"><div class="icon">🪟</div><h2>Windows</h2><p>Instalador para Windows 10 y Windows 11 · 64 bits.</p><a class="btn" id="downloadWin" href="https://github.com/vipremixestools01-netizen/vipremixestools-dj-app/releases">CONSULTANDO VERSIÓN 2.5.0…</a></article>
 <article class="card"><div class="icon">🍎</div><h2>macOS · Apple Silicon</h2><p>Para Mac con procesadores Apple M1, M2, M3, M4 o posteriores.</p><a class="btn" id="downloadArm" href="https://github.com/vipremixestools01-netizen/vipremixestools-dj-app/releases">CONSULTANDO VERSIÓN 2.5.0…</a></article>
 <article class="card"><div class="icon">💻</div><h2>macOS · Intel</h2><p>Instalador para computadoras Mac con procesador Intel.</p><a class="btn" id="downloadIntel" href="https://github.com/vipremixestools01-netizen/vipremixestools-dj-app/releases">CONSULTANDO VERSIÓN 2.5.0…</a></article>
-</section></main>
+</section><script>
+(async()=>{
+ const api='https://api.github.com/repos/vipremixestools01-netizen/vipremixestools-dj-app/releases';
+ const ids={win:'downloadWin',arm:'downloadArm',intel:'downloadIntel'};
+ const labels={win:'DESCARGAR PARA WINDOWS',arm:'DESCARGAR PARA APPLE SILICON',intel:'DESCARGAR PARA MAC INTEL'};
+ try{
+  const response=await fetch(api);if(!response.ok)throw new Error('No se pudo consultar GitHub');
+  const releases=await response.json();
+  const release=releases.find(x=>!x.draft&&!x.prerelease&&x.tag_name==='v2.5.0');
+  if(!release)throw new Error('Los instaladores 2.5.0 todavía se están preparando.');
+  const patterns={win:/Windows-x64\.exe$/i,arm:/macOS-Apple-Silicon\.dmg$/i,intel:/macOS-Intel\.dmg$/i};
+  for(const key of Object.keys(ids)){
+   const asset=release.assets.find(a=>patterns[key].test(a.name));
+   const el=document.getElementById(ids[key]);
+   if(asset){el.href=asset.browser_download_url;el.textContent=labels[key];}
+   else{el.href='https://github.com/vipremixestools01-netizen/vipremixestools-dj-app/releases';el.textContent='INSTALADOR EN PREPARACIÓN';}
+  }
+ }catch(error){
+  for(const key of Object.keys(ids)){const el=document.getElementById(ids[key]);el.href='https://github.com/vipremixestools01-netizen/vipremixestools-dj-app/releases';el.textContent='VER ESTADO DE VERSIÓN 2.5.0';}
+  const note=document.createElement('p');note.className='note';note.textContent=error.message;document.querySelector('main').appendChild(note);
+ }
+})();
+</script></main>
 <footer>© VIPREMIXESTOOLS · Aplicación oficial</footer>
 </body></html>
