@@ -2418,7 +2418,7 @@ function filterByDj(name) {
             // Si el Top está activo, al elegir un género se muestra el Top de ese género.
             currentGenreFilter = genreName;
             currentPortalFilter = 'ALL';
-            currentMonthFilter = 'ALL';
+            if (currentMonthFilter !== 'COLECCION') currentMonthFilter = 'ALL';
             currentRatingFilter = 'ALL'; currentTypeFilter = 'ALL';
             // topOnly se conserva si ya estaba activo
             newOnly = false;
