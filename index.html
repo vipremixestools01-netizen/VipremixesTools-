@@ -3073,15 +3073,33 @@ async function loadDropboxCatalog(force=false) {
    }
    // Restaura años guardados y escanea exclusivamente los que aún no tienen caché.
    // Si Dropbox no devuelve una carpeta de año, jamás publicar []: eso borraría la copia compartida existente.
+   const tiendaByYear=new Map();
+   if(media==='audio'){
+    const queue=['/vipremixestools.com/tienda'];let qi=0,cursorTienda='';
+    while(qi<queue.length){
+     const folder=queue[qi],page=await listFolderPage(folder,cursorTienda);
+     for(const sub of page.folders||[])if(!queue.includes(sub))queue.push(sub);
+     for(const x of page.items||[]){
+      const modified=String(x.modified||'').slice(0,10),year=Number(modified.slice(0,4));
+      if(!Number.isInteger(year)||year<2023||year>2027)continue;
+      const parts=String(x.path||'').split('/').filter(Boolean);
+      const item={...x,year,month:Number(modified.slice(5,7))||0,genre:parts[2]||'Tienda',added:modified};
+      if(!tiendaByYear.has(year))tiendaByYear.set(year,[]);
+      tiendaByYear.get(year).push(item);
+     }
+     cursorTienda=page.has_more&&page.cursor?page.cursor:'';
+     if(!cursorTienda)qi++;
+    }
+   }
    const missingDropboxYears=[];
    for(const year of years){
     let yearItems=cachedYears.get(year);
     if(!Array.isArray(yearItems)){
-     const yearRoot=yearFolders.get(year);if(!yearRoot){missingDropboxYears.push(year);console.warn('Dropbox no devolvió la carpeta del año '+year+' dentro de '+root);if(status)status.textContent='Cargando catálogo';continue;}
+     const yearRoot=yearFolders.get(year);if(!yearRoot){if(tiendaByYear.has(year)){yearItems=[];}else{missingDropboxYears.push(year);console.warn('Dropbox no devolvió la carpeta del año '+year+' dentro de '+root);if(status)status.textContent='Cargando catálogo';continue;}}
      // Reanuda desde la última carpeta/página guardada si Dropbox interrumpió un análisis anterior.
-     const savedProgress=await dbxProgressGet(media,year).catch(()=>null);
-     const queue=Array.isArray(savedProgress&&savedProgress.queue)&&savedProgress.queue.length?savedProgress.queue:[yearRoot];
-     let folderIndex=Number.isInteger(savedProgress&&savedProgress.folderIndex)?savedProgress.folderIndex:0;
+     const savedProgress=yearRoot?await dbxProgressGet(media,year).catch(()=>null):null;
+     const queue=yearRoot?(Array.isArray(savedProgress&&savedProgress.queue)&&savedProgress.queue.length?savedProgress.queue:[yearRoot]):[];
+     let folderIndex=yearRoot&&Number.isInteger(savedProgress&&savedProgress.folderIndex)?savedProgress.folderIndex:0;
      let cursor=String(savedProgress&&savedProgress.cursor||'');
      yearItems=Array.isArray(savedProgress&&savedProgress.items)?savedProgress.items:[];
      if(status)status.textContent='Cargando catálogo';
@@ -3106,6 +3124,11 @@ async function loadDropboxCatalog(force=false) {
      // El año solo pasa a caché definitiva cuando todas sus carpetas terminaron.
      await dbxCachePut(media,year,yearItems).catch(e=>console.warn('No se pudo guardar en caché el año '+year+':',e));
      await dbxProgressDel(media,year).catch(()=>{});
+    }
+    if(media==='audio'&&tiendaByYear.has(year)){
+     const seen=new Set(yearItems.map(it=>String(it.id)));
+     for(const item of tiendaByYear.get(year))if(!seen.has(String(item.id))){yearItems.push(item);seen.add(String(item.id));}
+     await dbxCachePut(media,year,yearItems).catch(e=>console.warn('No se pudo guardar tienda en caché:',e));
     }
     // Publica una sola vez desde la caché local ya existente; no vuelve a escanear Dropbox.
     await sharedDropboxPublish(media,year,yearItems,headers).catch(e=>{console.warn('No se pudo publicar '+media+' '+year+':',e);showToast('No se pudo publicar '+(media==='video'?'Video':'Audio')+' '+year+': '+e.message);});
