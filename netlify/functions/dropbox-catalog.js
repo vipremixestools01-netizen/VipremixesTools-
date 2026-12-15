@@ -95,14 +95,24 @@ exports.handler = async event => {
       const ext = extOf(x.name), parts = String(x.path_display || x.path_lower || '').split('/').filter(Boolean);
       const yi = parts.findIndex(p => /^20\d{2}$/.test(p));
       const inStore = String(x.path_lower || x.path_display || '').toLowerCase().startsWith(STORE_ROOT.toLowerCase() + '/');
-      const modifiedDate = String(x.server_modified || '').slice(0, 10);
-      const year = yi >= 0 ? parts[yi] : (inStore && /^20\d{2}-/.test(modifiedDate) ? modifiedDate.slice(0,4) : '');
-      const folderParts = parts.slice(yi >= 0 ? yi + 1 : (inStore ? 2 : 0), -1);
-      // Busca el mes en cualquier nivel debajo del año: Año/Mes/Archivo o Año/Género/Mes/Archivo.
-      const month = folderParts.map(monthFromFolder).find(Boolean) || (inStore && /^20\d{2}-\d{2}-/.test(modifiedDate) ? Number(modifiedDate.slice(5,7)) : 0);
-      // El género es la primera carpeta que no sea el mes.
-      const genrePart = folderParts.find(p => !monthFromFolder(p)) || (inStore ? 'Tienda' : (media === 'video' ? 'Video' : 'Audio'));
-      return { id: x.id, path: x.path_lower, name: x.name, label: x.name.replace(/\.[^.]+$/, ''), ext, size: x.size || 0, modified: x.server_modified || '', added: inStore ? modifiedDate : '', genre: genrePart || 'Dropbox', year, month, video: VIDEO.has(ext) };
+      const modified = String(x.server_modified || x.client_modified || '');
+      let modifiedDate = '';
+      if (modified) {
+        const date = new Date(modified);
+        if (!Number.isNaN(date.getTime())) {
+          const dateParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santo_Domingo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
+          const dateValue = Object.fromEntries(dateParts.map(part => [part.type, part.value]));
+          modifiedDate = dateValue.year + '-' + dateValue.month + '-' + dateValue.day;
+        }
+      }
+      // En Tienda, el año y el mes salen de la fecha real de incorporación, nunca de carpetas.
+      const year = inStore ? modifiedDate.slice(0, 4) : (yi >= 0 ? parts[yi] : '');
+      const folderParts = parts.slice(inStore ? 2 : (yi >= 0 ? yi + 1 : 0), -1);
+      // En audio/video se conserva la detección de mes por carpeta; Tienda usa el mes de subida.
+      const month = inStore ? Number(modifiedDate.slice(5, 7)) || 0 : (folderParts.map(monthFromFolder).find(Boolean) || 0);
+      // En Tienda, la primera carpeta debajo de tienda es el género.
+      const genrePart = (inStore ? folderParts[0] : folderParts.find(p => !monthFromFolder(p))) || (inStore ? 'Tienda' : (media === 'video' ? 'Video' : 'Audio'));
+      return { id: x.id, path: x.path_lower, name: x.name, label: x.name.replace(/\.[^.]+$/, ''), ext, size: x.size || 0, modified: modified, added: inStore ? modifiedDate : '', genre: genrePart || 'Dropbox', year, month, video: VIDEO.has(ext) };
     }).filter(x => x.ext && Number(x.year) >= 2012 && Number(x.year) <= 2027 && (media === 'video' ? VIDEO.has(x.ext) : ['mp3','wav','m4a','aac','flac','ogg'].includes(x.ext)));
     return reply(200, { media, root, total: items.length, items, folders: folderPaths, has_more: !!result.has_more, cursor: result.has_more ? result.cursor : null });
   } catch (e) {
