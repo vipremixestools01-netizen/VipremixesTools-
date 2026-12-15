@@ -5,7 +5,8 @@ const YEARS = Array.from({ length: 13 }, (_, i) => 2014 + i);
 const CATALOG_CHUNK_SIZE = 4000;
 const ROOTS = {
   audio: '/vipremixestools.com/Audio',
-  video: '/vipremixestools.com/Video'
+  video: '/vipremixestools.com/Video',
+  tienda: '/vipremixestools.com/tienda'
 };
 const VIDEO_EXT = new Set(['mp4','mov','m4v','webm','avi','mkv','mpeg','mpg','m2v','3gp','ts','mts','m2ts','vob','wmv','flv','ogv']);
 const AUDIO_EXT = new Set(['mp3','wav','m4a','aac','flac','ogg']);
@@ -101,7 +102,7 @@ function normalizeFile(file, media) {
   return {
     id: file.id, path: file.path_lower || file.path_display, name,
     label: name.replace(/\.[^.]+$/, ''), ext, size: file.size || 0,
-    modified: file.server_modified || '', genre, year: String(year), month,
+    modified: file.server_modified || '', added: inStore ? modifiedDate : '', genre, year: String(year), month,
     video: media === 'video'
   };
 }
@@ -109,6 +110,7 @@ function normalizeFile(file, media) {
 async function syncMedia(media, token, store) {
   const root = ROOTS[media];
   const files = await listAllFiles(root, token);
+  if (media === 'audio') files.push(...await listAllFiles(ROOTS.tienda, token));
   const byYear = new Map(YEARS.map(year => [year, []]));
   for (const file of files) {
     const item = normalizeFile(file, media);
