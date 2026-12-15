@@ -862,8 +862,12 @@
                             <h2 class="text-3xl font-black mt-1">DJ Studio</h2>
                             <p class="text-sm text-slate-500 mt-1">Arma playlists por género, tonalidad y BPM, y descarga tus lotes.</p>
                         </div>
-                        <span class="text-xs bg-blue-50 text-blue-700 border border-blue-100 rounded-full px-3 py-2 font-bold"><i class="fa-solid fa-music mr-1"></i> Catálogo conectado</span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button id="djRefreshCatalogBtn" type="button" onclick="djRefreshCatalog()" class="hidden bg-brand-crimson text-white rounded-full px-4 py-2 text-xs font-bold whitespace-nowrap" title="Lee Dropbox (audio y TIENDA) y pone la fecha de hoy a los remixes nuevos"><i class="fa-solid fa-rotate mr-1.5"></i><span>Actualizar catálogo</span></button>
+                            <span class="text-xs bg-blue-50 text-blue-700 border border-blue-100 rounded-full px-3 py-2 font-bold"><i class="fa-solid fa-music mr-1"></i> Catálogo conectado</span>
+                        </div>
                     </div>
+                    <p id="djRefreshCatalogMsg" class="text-xs text-slate-500 mt-3 hidden" role="status"></p>
                 </div>
 
                 <div class="flex flex-wrap gap-2" role="tablist">
@@ -2125,7 +2129,7 @@ function filterByDj(name) {
                 if(token!==dropboxRenderToken)return;
             }
             const orden=new Map(rows.map(t=>[t,String(trackYear(t)||'0000')+String(trackMonth(t)||'00').padStart(2,'0')]));
-            rows.sort((a,b)=>orden.get(b).localeCompare(orden.get(a)));
+            rows.sort((a,b)=>orden.get(b).localeCompare(orden.get(a))||String(b.date||'').localeCompare(String(a.date||'')));
             if(keySortDir){const dir=keySortDir==='asc'?1:-1;rows.sort((a,b)=>{const ra=camelotRank(a),rb=camelotRank(b);if(ra===null&&rb===null)return 0;if(ra===null)return 1;if(rb===null)return -1;return (ra-rb)*dir;});}
             if(token!==dropboxRenderToken)return;
             const pages=Math.max(1,Math.ceil(rows.length/TABLE_PAGE_SIZE));
@@ -2967,7 +2971,39 @@ function dbxUpdateInfo(path){
   return {name:fix(segs[yi+2]),sub:segs.slice(yi+3,-1).join('/')};
  }catch(_){return {name:'',sub:''};}
 }
-console.log('VIP build 2026-12-14-r14');
+console.log('VIP build 2026-12-15-r15');
+// Botón del panel DJ Studio (admin): vuelve a leer Dropbox (audio + TIENDA), pone el día de subida a los remixes nuevos y publica para los miembros.
+let djRefreshBusy=false;
+async function djRefreshCatalog(){
+ if(!isAdmin||djRefreshBusy)return;
+ const btn=document.getElementById('djRefreshCatalogBtn'),msg=document.getElementById('djRefreshCatalogMsg');
+ const label=btn&&btn.querySelector('span'),icon=btn&&btn.querySelector('i');
+ const setMsg=(t,err)=>{if(msg){msg.classList.remove('hidden');msg.textContent=t;msg.style.color=err?'#dc2626':'';}};
+ djRefreshBusy=true;
+ if(btn){btn.disabled=true;btn.classList.add('opacity-70');}
+ if(label)label.textContent='Actualizando…';
+ if(icon)icon.classList.add('fa-spin');
+ setMsg('Cargando catálogo…');
+ try{
+  currentCatalogSource='dropbox';
+  const before=currentDropboxTracks().length;
+  const tracks=await loadDropboxCatalog(true);
+  renderMonthFilter();renderRatingFilter();renderTypeFilter();renderPortalsSidebar();renderTracksTable();updateSummaryCounts();
+  try{updRenderIfOpen();}catch(_){}
+  const total=(tracks||currentDropboxTracks()).length,diff=total-before;
+  setMsg('Catálogo actualizado: '+total.toLocaleString('es-DO')+' archivos'+(diff>0?' ('+diff.toLocaleString('es-DO')+' nuevos)':'')+'.');
+  showToast('Catálogo actualizado');
+ }catch(e){
+  console.error('djRefreshCatalog:',e);
+  setMsg('No se pudo actualizar el catálogo: '+(e&&e.message?e.message:e),true);
+ }finally{
+  djRefreshBusy=false;
+  if(btn){btn.disabled=false;btn.classList.remove('opacity-70');}
+  if(label)label.textContent='Actualizar catálogo';
+  if(icon)icon.classList.remove('fa-spin');
+ }
+}
+
 async function loadDropboxCatalog(force=false) {
  const media=currentMode==='video'?'video':'audio', root='/vipremixestools.com/'+(media==='video'?'video':'audio');
  const loaded=media==='video'?dropboxVideoLoaded:dropboxAudioLoaded, loading=media==='video'?dropboxVideoLoading:dropboxAudioLoading;
@@ -3071,39 +3107,52 @@ async function loadDropboxCatalog(force=false) {
    // Restaura años guardados y escanea exclusivamente los que aún no tienen caché.
    // Si Dropbox no devuelve una carpeta de año, jamás publicar []: eso borraría la copia compartida existente.
    const tiendaByYear=new Map();
+   const tiendaStats={folders:0,files:0,skippedYear:0,error:'',root:''};
    if(media==='audio'){
     // TIENDA es un árbol independiente: Año / Mes / carpeta de actualización / archivos.
     // Cada carpeta mantiene su propio cursor para recorrer todas las páginas.
-    const tiendaRoot='/vipremixestools.com/tienda';
-    const queue=[tiendaRoot],seenFolders=new Set();
-    while(queue.length){
-     const folder=queue.shift();
-     if(seenFolders.has(String(folder).toLowerCase()))continue;
-     seenFolders.add(String(folder).toLowerCase());
-     let cursorTienda='';
-     do{
-      const page=await listFolderPage(folder,cursorTienda);
-      for(const sub of page.folders||[])if(!seenFolders.has(String(sub).toLowerCase()))queue.push(sub);
-      for(const x of page.items||[]){
-       const filePath=String(x.path||x.path_display||'');
-       const parts=filePath.split('/').filter(Boolean);
-       const tiendaIndex=parts.findIndex(p=>p.toLowerCase()==='tienda');
-       const relative=tiendaIndex>=0?parts.slice(tiendaIndex+1,-1):parts.slice(-2,-1);
-       const yearFolder=relative.find(p=>/^20\d{2}$/.test(p));
-       const folderDate=parts.map(p=>p.match(/(20\d{2})-(\d{2})-(\d{2})/)).find(Boolean);
-       const added=folderDate?folderDate[1]+'-'+folderDate[2]+'-'+folderDate[3]:String(x.added||x.modified||'').slice(0,10);
-       const year=Number(yearFolder)||Number(x.year)||Number(added.slice(0,4));
-       if(!Number.isInteger(year)||year<2023||year>2027)continue;
-       const monthFolder=relative.find(p=>/^(0?[1-9]|1[0-2])(?:[-_ ].*)?$/.test(p)||/enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre/i.test(p));
-       const month=Number(x.month)||Number((monthFolder||'').match(/^(0?[1-9]|1[0-2])/)?.[1])||Number(added.slice(5,7))||0;
-       // TIENDA contiene updates mixtos: el género se detecta desde el nombre del remix.
-       const item={...x,year,month,genre:'Tienda',added};
-       if(!tiendaByYear.has(year))tiendaByYear.set(year,[]);
-       tiendaByYear.get(year).push(item);
-      }
-      cursorTienda=page.has_more&&page.cursor?page.cursor:'';
-     }while(cursorTienda);
+    // Un fallo leyendo TIENDA ya no tumba todo el catálogo: se registra y se sigue con /audio.
+    const scanTienda=async tiendaRoot=>{
+     const queue=[tiendaRoot],seenFolders=new Set();
+     while(queue.length){
+      const folder=queue.shift();
+      if(seenFolders.has(String(folder).toLowerCase()))continue;
+      seenFolders.add(String(folder).toLowerCase());
+      tiendaStats.folders++;
+      let cursorTienda='';
+      do{
+       const page=await listFolderPage(folder,cursorTienda);
+       for(const sub of page.folders||[])if(!seenFolders.has(String(sub).toLowerCase()))queue.push(sub);
+       for(const x of page.items||[]){
+        const filePath=String(x.path||x.path_display||x.path_lower||'');
+        const parts=filePath.split('/').filter(Boolean);
+        const tiendaIndex=parts.findIndex(p=>p.toLowerCase()==='tienda');
+        const relative=tiendaIndex>=0?parts.slice(tiendaIndex+1,-1):parts.slice(-2,-1);
+        const yearFolder=relative.find(p=>/^20\d{2}$/.test(p));
+        const folderDate=parts.map(p=>p.match(/(20\d{2})-(\d{2})-(\d{2})/)).find(Boolean);
+        const added=folderDate?folderDate[1]+'-'+folderDate[2]+'-'+folderDate[3]:String(x.added||x.modified||x.server_modified||'').slice(0,10);
+        const year=Number(yearFolder)||Number(x.year)||Number(added.slice(0,4));
+        if(!Number.isInteger(year)||year<2012||year>2027){tiendaStats.skippedYear++;continue;}
+        const monthFolder=relative.find(p=>/^(0?[1-9]|1[0-2])(?:[-_ ].*)?$/.test(p)||/enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre/i.test(p));
+        const month=Number(x.month)||Number((monthFolder||'').match(/^(0?[1-9]|1[0-2])/)?.[1])||Number(added.slice(5,7))||0;
+        // TIENDA contiene updates mixtos: el género se detecta desde el nombre del remix.
+        const item={...x,path:x.path||filePath,year,month,genre:'Tienda',added};
+        if(!tiendaByYear.has(year))tiendaByYear.set(year,[]);
+        tiendaByYear.get(year).push(item);
+        tiendaStats.files++;
+       }
+       cursorTienda=page.has_more&&page.cursor?page.cursor:'';
+      }while(cursorTienda);
+     }
+    };
+    // Dropbox no distingue mayúsculas, pero si la función del servidor sí, se prueba también «TIENDA».
+    for(const tiendaRoot of ['/vipremixestools.com/tienda','/vipremixestools.com/TIENDA']){
+     tiendaStats.root=tiendaRoot;tiendaStats.error='';
+     try{await scanTienda(tiendaRoot);}catch(e){tiendaStats.error=e&&e.message?e.message:String(e);console.warn('TIENDA ('+tiendaRoot+'):',tiendaStats.error);}
+     if(tiendaStats.files)break;
     }
+    console.info('TIENDA leída:',JSON.stringify(tiendaStats));
+    if(status&&isAdmin)status.textContent='Cargando catálogo';
    }
    const missingDropboxYears=[];
    for(const year of years){
@@ -3128,13 +3177,20 @@ async function loadDropboxCatalog(force=false) {
       if(!cursor){folderIndex++;await dbxProgressPut(media,year,{queue,folderIndex,cursor:'',items:yearItems});}
       if(status)status.textContent='Cargando catálogo';
      }
-     // Fecha de subida: las canciones que no estaban en el escaneo anterior se guardan con el día de hoy.
-     // Las que ya existían conservan su fecha (o siguen sin día si nunca la tuvieron).
-     {const prevArr=prevYearItems.get(year);if(Array.isArray(prevArr)){
-      const prevById=new Map(prevArr.map(it=>[String(it.id),it]));
+     // Fecha de subida (día + mes): toda canción nueva guarda el día en que se subió a Dropbox
+     // (o el día de hoy si Dropbox no lo informa). Las que ya existían conservan su fecha.
+     {const prevArr=prevYearItems.get(year);
+      const prevById=Array.isArray(prevArr)?new Map(prevArr.map(it=>[String(it.id),it])):null;
       const nd=new Date(),today=nd.getFullYear()+'-'+String(nd.getMonth()+1).padStart(2,'0')+'-'+String(nd.getDate()).padStart(2,'0');
-      for(const it of yearItems){if(it.added)continue;const old=prevById.get(String(it.id));if(old){if(old.added)it.added=old.added;}else it.added=today;}
-     }}
+      const recentLimit=new Date(Date.now()-30*86400000).toISOString().slice(0,10);
+      for(const it of yearItems){
+       if(it.added)continue;
+       const old=prevById?prevById.get(String(it.id)):null;
+       if(old&&old.added){it.added=old.added;continue;}
+       const up=/^\d{4}-\d{2}-\d{2}$/.test(String(it.modified_date||''))?it.modified_date:'';
+       if(prevById&&!old)it.added=up||today;
+       else if(up&&up>=recentLimit&&year>=nd.getFullYear())it.added=up;
+      }}
      // El año solo pasa a caché definitiva cuando todas sus carpetas terminaron.
      await dbxCachePut(media,year,yearItems).catch(e=>console.warn('No se pudo guardar en caché el año '+year+':',e));
      await dbxProgressDel(media,year).catch(()=>{});
@@ -3158,6 +3214,10 @@ async function loadDropboxCatalog(force=false) {
     renderMonthFilter();renderRatingFilter();renderTypeFilter();renderPortalsSidebar();renderTracksTable();updateSummaryCounts();
    }
    if(status)status.innerHTML=missingDropboxYears.length?'Catálogo parcial: Dropbox no devolvió las carpetas '+missingDropboxYears.join(', ')+'. No se borraron sus datos compartidos. Revisa la estructura de carpetas en Dropbox.':(tracks.length?'<span style="color:#22c55e;font-weight:700">➜</span> Catálogo listo':'Dropbox conectado; no se encontraron archivos en '+root+'.');
+   if(status&&isAdmin&&media==='audio'){
+    const tn=tiendaStats.files?' · TIENDA: '+tiendaStats.files.toLocaleString('es-DO')+' archivos en '+tiendaStats.folders+' carpetas'+(tiendaStats.skippedYear?' ('+tiendaStats.skippedYear+' sin año válido)':''):' · <span style="color:#dc2626;font-weight:700">TIENDA: 0 archivos leídos</span>'+(tiendaStats.error?' ('+escapeHtml(tiendaStats.error)+')':'');
+    status.innerHTML+=tn;
+   }
    return tracks;
   }catch(e){console.error('loadDropboxCatalog:',e);if(status && isAdmin)status.textContent='No se pudo conectar con Dropbox ('+media+'): '+e.message;throw e;}
   finally{if(media==='video')dropboxVideoLoading=null;else dropboxAudioLoading=null;}
@@ -4663,6 +4723,7 @@ function djPopulateSelectors(){
  const compatible=document.getElementById('djCompatibleKey'); if(compatible&&!compatible.options.length)compatible.innerHTML='<option value="">Elige una tonalidad de referencia…</option>'+DJ_KEYS.map(k=>`<option value="${k}">${k} · ${DJ_CAMELOT[k]}</option>`).join('');
  djCamelotRenderFilters();
  const bt=document.getElementById('djTabBtn-batch');if(bt)bt.classList.toggle('hidden',!isAdmin);
+ const rcb=document.getElementById('djRefreshCatalogBtn');if(rcb)rcb.classList.toggle('hidden',!isAdmin);
  const kt=document.getElementById('djTabBtn-keys');if(kt)kt.classList.toggle('hidden',!isAdmin);
  const gt=document.getElementById('djTabBtn-genres');if(gt)gt.classList.toggle('hidden',!isAdmin);const dt=document.getElementById('djTabBtn-delete');if(dt)dt.classList.toggle('hidden',!isAdmin);djAnalyzeRefreshUI();const pc=document.getElementById('djPendingCount');if(pc){const n=allRemixes.filter(t=>!t.musicalKey).length;pc.textContent=n?`${n} canciones sin tonalidad`:'Todo el catálogo tiene tonalidad';}
  const analyze=document.getElementById('djAnalyzeCatalogBtn'); if(analyze){analyze.disabled=!isAdmin;analyze.classList.toggle('opacity-40',!isAdmin);analyze.title=isAdmin?'Analiza canciones antiguas sin tonalidad':'Solo el administrador puede ejecutar el análisis del catálogo';}
@@ -5939,9 +6000,9 @@ function updGroups(year) {
     const g = {};
     if (currentCatalogSource === 'dropbox') {
         updTrackList().forEach(t => {
-            // Updates Audio solo usa archivos de /audio; nunca mezcla /tienda ni /video.
+            // Updates Audio lee los archivos de /audio y de /tienda (Año / Mes / Update); nunca mezcla /video.
             const sourcePath=String(t.path||'').replace(/^dropbox:/i,'').toLowerCase();
-            if (sourcePath.startsWith('/vipremixestools.com/audio/') && updModeTrack(t) && Number(t.updYear) === Number(year) && t.updMonth >= 1 && t.updMonth <= 12) {
+            if ((sourcePath.startsWith('/vipremixestools.com/audio/') || sourcePath.startsWith('/vipremixestools.com/tienda/')) && updModeTrack(t) && Number(t.updYear) === Number(year) && t.updMonth >= 1 && t.updMonth <= 12) {
                 if (!g[t.updMonth]) g[t.updMonth] = {};
                 const un = t.updName || 'Archivos sueltos del mes';
                 if (!g[t.updMonth][un]) g[t.updMonth][un] = [];
@@ -6046,7 +6107,9 @@ function updRender() {
             ${open ? names.map(n => updFolderBlock(UPD.year, m, n, g[n])).join('') : ''}
         </div>`;
     }
-    if (!any) html = `<div class="bg-white border border-brand-border rounded-2xl p-8 text-center text-sm text-slate-500"><i class="fa-solid fa-folder-open text-3xl mb-3 block" style="color:#38bdf8"></i>Todavía no hay updates en ${UPD.year}.${isAdmin ? ' Crea el primero con el formulario de arriba o al subir un lote.' : ''}</div>` + html;
+    if (!any && UPD.loading && dbxMode) {
+        html = `<div class="bg-white border border-brand-border rounded-2xl p-10 text-center" role="status" aria-live="polite"><i class="fa-solid fa-circle-notch fa-spin text-3xl mb-3 block" style="color:#38bdf8"></i><p class="text-sm font-bold text-slate-700">Cargando catálogo</p><p class="text-xs text-slate-500 mt-1">Estamos trayendo los updates, un momento…</p></div>`;
+    } else if (!any) html = `<div class="bg-white border border-brand-border rounded-2xl p-8 text-center text-sm text-slate-500"><i class="fa-solid fa-folder-open text-3xl mb-3 block" style="color:#38bdf8"></i>Todavía no hay updates en ${UPD.year}.${isAdmin ? ' Crea el primero con el formulario de arriba o al subir un lote.' : ''}</div>` + html;
     list.innerHTML = html;
 }
 function updRenderIfOpen() { const v = document.getElementById('updatesView'); if (v && !v.classList.contains('hidden')) updRender(); }
@@ -6069,12 +6132,20 @@ function showUpdatesView() {
     // abre por defecto el mes más reciente que tenga updates
     if (!UPD.openM.size) { const g = updGroups(UPD.year); for (let m = 12; m >= 1; m--) if (g[m]) { UPD.openM.add(m); break; } }
     if (UPD.mode !== currentMode) { UPD.mode = currentMode; UPD.links = new Set(); UPD.openM.clear(); UPD.openF.clear(); if (!UPD.openM.size) { const g2 = updGroups(UPD.year); for (let m = 12; m >= 1; m--) if (g2[m]) { UPD.openM.add(m); break; } } }
+    if (currentCatalogSource === 'dropbox') {
+        // Mismo mensaje que el catálogo: el usuario ve que está cargando y no se desespera.
+        UPD.loading = true; updStatus('Cargando catálogo…');
+        clearInterval(UPD._timer);
+        // Mientras carga, refresca la vista para mostrar los updates a medida que llegan.
+        UPD._timer = setInterval(() => { if (!UPD.loading) { clearInterval(UPD._timer); return; } updRenderIfOpen(); }, 1500);
+    }
     updRender(); window.scrollTo(0, 0); updLoadLinks();
     if (currentCatalogSource === 'dropbox') {
         loadDropboxCatalog(true).then(() => {
+            UPD.loading = false; clearInterval(UPD._timer); updStatus('');
             if (!UPD.openM.size) { const g = updGroups(UPD.year); for (let m = 12; m >= 1; m--) if (g[m]) { UPD.openM.add(m); break; } }
             updRender();
-        }).catch(e => { console.error('Updates Dropbox:', e); updStatus('No se pudieron cargar los archivos de Dropbox: ' + e.message); });
+        }).catch(e => { UPD.loading = false; clearInterval(UPD._timer); console.error('Updates Dropbox:', e); updStatus('No se pudieron cargar los archivos de Dropbox: ' + e.message); updRender(); });
     }
 }
 
