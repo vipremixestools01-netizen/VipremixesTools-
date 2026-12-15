@@ -1,7 +1,7 @@
 // Background worker for full Dropbox catalog synchronization.
 // Invoked only by the hourly scheduled starter; visitors never scan Dropbox.
 
-const YEARS = Array.from({ length: 13 }, (_, i) => 2014 + i);
+const YEARS = Array.from({ length: 16 }, (_, i) => 2012 + i);
 const CATALOG_CHUNK_SIZE = 4000;
 const ROOTS = {
   audio: '/vipremixestools.com/Audio',
@@ -91,17 +91,19 @@ function normalizeFile(file, media) {
   const name = String(file.name || '');
   const ext = (name.split('.').pop() || '').toLowerCase();
   if (!(media === 'video' ? VIDEO_EXT : AUDIO_EXT).has(ext)) return null;
-  const parts = String(file.path_display || file.path_lower || '').split('/').filter(Boolean);
-  const yearIndex = parts.findIndex(part => /^20\d{2}$/.test(part));
-  if (yearIndex < 0) return null;
-  const year = Number(parts[yearIndex]);
+  const fullPath = String(file.path_display || file.path_lower || '');
+  const parts = fullPath.split('/').filter(Boolean);
+  const inStore = fullPath.toLowerCase().startsWith(ROOTS.tienda.toLowerCase() + '/');
+  const modifiedDate = String(file.server_modified || '').slice(0, 10);
+  const yearIndex = parts.findIndex(part => /^20\\d{2}$/.test(part));
+  const year = yearIndex >= 0 ? Number(parts[yearIndex]) : (inStore && /^20\\d{2}-/.test(modifiedDate) ? Number(modifiedDate.slice(0, 4)) : 0);
   if (!YEARS.includes(year)) return null;
-  const folderParts = parts.slice(yearIndex + 1, -1);
-  const month = folderParts.map(monthFromFolder).find(Boolean) || 0;
-  const genre = folderParts.find(part => !monthFromFolder(part)) || (media === 'video' ? 'Video' : 'Audio');
+  const folderParts = parts.slice(yearIndex >= 0 ? yearIndex + 1 : (inStore ? 2 : 0), -1);
+  const month = folderParts.map(monthFromFolder).find(Boolean) || (inStore && /^20\\d{2}-\\d{2}-/.test(modifiedDate) ? Number(modifiedDate.slice(5, 7)) : 0);
+  const genre = folderParts.find(part => !monthFromFolder(part)) || (inStore ? 'Tienda' : (media === 'video' ? 'Video' : 'Audio'));
   return {
     id: file.id, path: file.path_lower || file.path_display, name,
-    label: name.replace(/\.[^.]+$/, ''), ext, size: file.size || 0,
+    label: name.replace(/\\.[^.]+$/, ''), ext, size: file.size || 0,
     modified: file.server_modified || '', added: inStore ? modifiedDate : '', genre, year: String(year), month,
     video: media === 'video'
   };
