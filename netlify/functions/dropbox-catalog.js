@@ -96,10 +96,10 @@ exports.handler = async event => {
       const yi = parts.findIndex(p => /^20\d{2}$/.test(p));
       const inStore = String(x.path_lower || x.path_display || '').toLowerCase().startsWith(STORE_ROOT.toLowerCase() + '/');
       const modifiedDate = String(x.server_modified || '').slice(0, 10);
-      const year = yi >= 0 ? parts[yi] : (inStore && /^20\\d{2}-/.test(modifiedDate) ? modifiedDate.slice(0,4) : '');
+      const year = yi >= 0 ? parts[yi] : (inStore && /^20\d{2}-/.test(modifiedDate) ? modifiedDate.slice(0,4) : '');
       const folderParts = parts.slice(yi >= 0 ? yi + 1 : (inStore ? 2 : 0), -1);
       // Busca el mes en cualquier nivel debajo del año: Año/Mes/Archivo o Año/Género/Mes/Archivo.
-      const month = folderParts.map(monthFromFolder).find(Boolean) || (inStore && /^20\\d{2}-\\d{2}-/.test(modifiedDate) ? Number(modifiedDate.slice(5,7)) : 0);
+      const month = folderParts.map(monthFromFolder).find(Boolean) || (inStore && /^20\d{2}-\d{2}-/.test(modifiedDate) ? Number(modifiedDate.slice(5,7)) : 0);
       // El género es la primera carpeta que no sea el mes.
       const genrePart = folderParts.find(p => !monthFromFolder(p)) || (inStore ? 'Tienda' : (media === 'video' ? 'Video' : 'Audio'));
       return { id: x.id, path: x.path_lower, name: x.name, label: x.name.replace(/\.[^.]+$/, ''), ext, size: x.size || 0, modified: x.server_modified || '', added: inStore ? modifiedDate : '', genre: genrePart || 'Dropbox', year, month, video: VIDEO.has(ext) };
