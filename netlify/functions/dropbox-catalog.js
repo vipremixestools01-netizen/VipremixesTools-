@@ -108,7 +108,7 @@ exports.handler = async event => {
       // Tienda puede estar organizada por año/mes/update y, dentro, por género;
       // también admite archivos sueltos directamente en cualquiera de esas carpetas.
       const folderParts = parts.slice(inStore ? 2 : (yi >= 0 ? yi + 1 : 0), -1);
-      const storeYear = inStore ? folderParts.find(p => /^20\\d{2}$/.test(p)) : '';
+      const storeYear = inStore ? folderParts.find(p => /^20\d{2}$/.test(p)) : '';
       const year = inStore ? (storeYear || modifiedDate.slice(0, 4)) : (yi >= 0 ? parts[yi] : '');
       const folderMonth = folderParts.map(monthFromFolder).find(Boolean) || 0;
       const month = inStore ? (folderMonth || Number(modifiedDate.slice(5, 7)) || 0) : folderMonth;
