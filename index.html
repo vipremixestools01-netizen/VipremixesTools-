@@ -3080,10 +3080,11 @@ async function loadDropboxCatalog(force=false) {
      const folder=queue[qi],page=await listFolderPage(folder,cursorTienda);
      for(const sub of page.folders||[])if(!queue.includes(sub))queue.push(sub);
      for(const x of page.items||[]){
-      const modified=String(x.modified||'').slice(0,10),year=Number(modified.slice(0,4));
+      const added=String(x.added||x.modified||'').slice(0,10);
+      const year=Number(x.year)||Number(added.slice(0,4));
       if(!Number.isInteger(year)||year<2023||year>2027)continue;
       const parts=String(x.path||'').split('/').filter(Boolean);
-      const item={...x,year,month:Number(modified.slice(5,7))||0,genre:parts[2]||'Tienda',added:modified};
+      const item={...x,year,month:Number(x.month)||Number(added.slice(5,7))||0,genre:x.genre||parts[2]||'Tienda',added};
       if(!tiendaByYear.has(year))tiendaByYear.set(year,[]);
       tiendaByYear.get(year).push(item);
      }
