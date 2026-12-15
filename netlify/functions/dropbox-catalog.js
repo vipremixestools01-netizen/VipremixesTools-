@@ -46,6 +46,7 @@ const extOf = name => (String(name).split('.').pop() || '').toLowerCase();
 const VIDEO = new Set(['mp4','mov','m4v','webm','avi','mkv','mpeg','mpg','m2v','3gp','ts','mts','m2ts','vob','wmv','flv','ogv']);
 const AUDIO_ROOT = '/vipremixestools.com/audio';
 const VIDEO_ROOT = '/vipremixestools.com/video';
+const STORE_ROOT = '/vipremixestools.com/tienda';
 exports.handler = async event => {
   if (!['GET','POST'].includes(event.httpMethod)) return reply(405, { error: 'Método no permitido.' });
   try {
@@ -59,7 +60,7 @@ exports.handler = async event => {
       if (!path.startsWith('/') || path.length > 1000 || path.includes('..')) return reply(400, { error: 'Ruta inválida.' });
       if (action === 'preview-link') {
         const ext = extOf(path);
-        if (!path.toLowerCase().startsWith(AUDIO_ROOT.toLowerCase() + '/') || !['mp3','wav','m4a','aac','flac','ogg'].includes(ext)) return reply(403, { error: 'La vista previa solo permite archivos de audio del catálogo.' });
+        if (!(path.toLowerCase().startsWith(AUDIO_ROOT.toLowerCase() + '/') || path.toLowerCase().startsWith(STORE_ROOT.toLowerCase() + '/')) || !['mp3','wav','m4a','aac','flac','ogg'].includes(ext)) return reply(403, { error: 'La vista previa solo permite archivos de audio del catálogo.' });
       }
       const result = await dbx('/files/get_temporary_link', token, { path });
       return reply(200, { url: result.link, expires_in: 14400 });
@@ -70,7 +71,8 @@ exports.handler = async event => {
     const media = String(event.queryStringParameters?.media || body.media || 'audio').toLowerCase() === 'video' ? 'video' : 'audio';
     const root = media === 'video' ? VIDEO_ROOT : AUDIO_ROOT;
     const folderPath = String(event.queryStringParameters?.path || body.path || root);
-    if (folderPath.toLowerCase() !== root.toLowerCase() && !folderPath.toLowerCase().startsWith(root.toLowerCase() + '/')) return reply(400, { error: 'Ruta fuera de la carpeta '+root+'.' });
+    const allowedRoots = media === 'audio' ? [AUDIO_ROOT, STORE_ROOT] : [VIDEO_ROOT];
+    if (!allowedRoots.some(allowed => folderPath.toLowerCase() === allowed.toLowerCase() || folderPath.toLowerCase().startsWith(allowed.toLowerCase() + '/'))) return reply(400, { error: 'Ruta fuera de las carpetas autorizadas.' });
     let result;
     if (cursor) {
       result = await dbx('/files/list_folder/continue', token, { cursor });
@@ -92,12 +94,14 @@ exports.handler = async event => {
     const items = entries.filter(x => x['.tag'] === 'file').map(x => {
       const ext = extOf(x.name), parts = String(x.path_display || x.path_lower || '').split('/').filter(Boolean);
       const yi = parts.findIndex(p => /^20\d{2}$/.test(p));
-      const year = yi >= 0 ? parts[yi] : '';
-      const folderParts = parts.slice(yi >= 0 ? yi + 1 : 0, -1);
+      const inStore = String(x.path_lower || x.path_display || '').toLowerCase().startsWith(STORE_ROOT.toLowerCase() + '/');
+      const modifiedDate = String(x.server_modified || '').slice(0, 10);
+      const year = yi >= 0 ? parts[yi] : (inStore && /^20\\d{2}-/.test(modifiedDate) ? modifiedDate.slice(0,4) : '');
+      const folderParts = parts.slice(yi >= 0 ? yi + 1 : (inStore ? 2 : 0), -1);
       // Busca el mes en cualquier nivel debajo del año: Año/Mes/Archivo o Año/Género/Mes/Archivo.
-      const month = folderParts.map(monthFromFolder).find(Boolean) || 0;
+      const month = folderParts.map(monthFromFolder).find(Boolean) || (inStore && /^20\\d{2}-\\d{2}-/.test(modifiedDate) ? Number(modifiedDate.slice(5,7)) : 0);
       // El género es la primera carpeta que no sea el mes.
-      const genrePart = folderParts.find(p => !monthFromFolder(p)) || (media === 'video' ? 'Video' : 'Audio');
+      const genrePart = folderParts.find(p => !monthFromFolder(p)) || (inStore ? 'Tienda' : (media === 'video' ? 'Video' : 'Audio'));
       return { id: x.id, path: x.path_lower, name: x.name, label: x.name.replace(/\.[^.]+$/, ''), ext, size: x.size || 0, modified: x.server_modified || '', genre: genrePart || 'Dropbox', year, month, video: VIDEO.has(ext) };
     }).filter(x => x.ext && Number(x.year) >= 2012 && Number(x.year) <= 2027 && (media === 'video' ? VIDEO.has(x.ext) : ['mp3','wav','m4a','aac','flac','ogg'].includes(x.ext)));
     return reply(200, { media, root, total: items.length, items, folders: folderPaths, has_more: !!result.has_more, cursor: result.has_more ? result.cursor : null });
