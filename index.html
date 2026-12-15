@@ -3080,11 +3080,14 @@ async function loadDropboxCatalog(force=false) {
      const folder=queue[qi],page=await listFolderPage(folder,cursorTienda);
      for(const sub of page.folders||[])if(!queue.includes(sub))queue.push(sub);
      for(const x of page.items||[]){
-      const added=String(x.added||x.modified||'').slice(0,10);
+      const parts=String(x.path||'').split('/').filter(Boolean);
+      // Las carpetas de TIENDA son actualizaciones mixtas, no géneros.
+      // La fecha entre corchetes del nombre de actualización es la fecha que se muestra en el catálogo.
+      const folderDate=parts.map(p=>p.match(/(20\\d{2})-(\\d{2})-(\\d{2})/)).find(Boolean);
+      const added=folderDate ? folderDate[1]+'-'+folderDate[2]+'-'+folderDate[3] : String(x.added||x.modified||'').slice(0,10);
       const year=Number(x.year)||Number(added.slice(0,4));
       if(!Number.isInteger(year)||year<2023||year>2027)continue;
-      const parts=String(x.path||'').split('/').filter(Boolean);
-      const item={...x,year,month:Number(x.month)||Number(added.slice(5,7))||0,genre:x.genre||parts[2]||'Tienda',added};
+      const item={...x,year,month:Number(x.month)||Number(added.slice(5,7))||0,genre:'Tienda',added};
       if(!tiendaByYear.has(year))tiendaByYear.set(year,[]);
       tiendaByYear.get(year).push(item);
      }
