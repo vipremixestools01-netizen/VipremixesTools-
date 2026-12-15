@@ -112,7 +112,13 @@ function normalizeFile(file, media) {
 async function syncMedia(media, token, store) {
   const root = ROOTS[media];
   const files = await listAllFiles(root, token);
-  if (media === 'audio') files.push(...await listAllFiles(ROOTS.tienda, token));
+  if (media === 'audio') {
+    const tiendaFiles = await listAllFiles(ROOTS.tienda, token).catch(error => {
+      console.warn('[dropbox-catalog-sync-background] La carpeta tienda aún no está disponible:', error.message);
+      return [];
+    });
+    files.push(...tiendaFiles);
+  }
   const byYear = new Map(YEARS.map(year => [year, []]));
   for (const file of files) {
     const item = normalizeFile(file, media);
