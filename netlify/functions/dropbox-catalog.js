@@ -102,7 +102,7 @@ exports.handler = async event => {
       const month = folderParts.map(monthFromFolder).find(Boolean) || (inStore && /^20\\d{2}-\\d{2}-/.test(modifiedDate) ? Number(modifiedDate.slice(5,7)) : 0);
       // El género es la primera carpeta que no sea el mes.
       const genrePart = folderParts.find(p => !monthFromFolder(p)) || (inStore ? 'Tienda' : (media === 'video' ? 'Video' : 'Audio'));
-      return { id: x.id, path: x.path_lower, name: x.name, label: x.name.replace(/\.[^.]+$/, ''), ext, size: x.size || 0, modified: x.server_modified || '', genre: genrePart || 'Dropbox', year, month, video: VIDEO.has(ext) };
+      return { id: x.id, path: x.path_lower, name: x.name, label: x.name.replace(/\.[^.]+$/, ''), ext, size: x.size || 0, modified: x.server_modified || '', added: inStore ? modifiedDate : '', genre: genrePart || 'Dropbox', year, month, video: VIDEO.has(ext) };
     }).filter(x => x.ext && Number(x.year) >= 2012 && Number(x.year) <= 2027 && (media === 'video' ? VIDEO.has(x.ext) : ['mp3','wav','m4a','aac','flac','ogg'].includes(x.ext)));
     return reply(200, { media, root, total: items.length, items, folders: folderPaths, has_more: !!result.has_more, cursor: result.has_more ? result.cursor : null });
   } catch (e) {
