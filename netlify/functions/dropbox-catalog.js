@@ -105,13 +105,17 @@ exports.handler = async event => {
           modifiedDate = dateValue.year + '-' + dateValue.month + '-' + dateValue.day;
         }
       }
-      // En Tienda, el año y el mes salen de la fecha real de incorporación, nunca de carpetas.
-      const year = inStore ? modifiedDate.slice(0, 4) : (yi >= 0 ? parts[yi] : '');
+      // Tienda puede estar organizada por año/mes/update y, dentro, por género;
+      // también admite archivos sueltos directamente en cualquiera de esas carpetas.
       const folderParts = parts.slice(inStore ? 2 : (yi >= 0 ? yi + 1 : 0), -1);
-      // En audio/video se conserva la detección de mes por carpeta; Tienda usa el mes de subida.
-      const month = inStore ? Number(modifiedDate.slice(5, 7)) || 0 : (folderParts.map(monthFromFolder).find(Boolean) || 0);
-      // En Tienda, la primera carpeta debajo de tienda es el género.
-      const genrePart = (inStore ? folderParts[0] : folderParts.find(p => !monthFromFolder(p))) || (inStore ? 'Tienda' : (media === 'video' ? 'Video' : 'Audio'));
+      const storeYear = inStore ? folderParts.find(p => /^20\\d{2}$/.test(p)) : '';
+      const year = inStore ? (storeYear || modifiedDate.slice(0, 4)) : (yi >= 0 ? parts[yi] : '');
+      const folderMonth = folderParts.map(monthFromFolder).find(Boolean) || 0;
+      const month = inStore ? (folderMonth || Number(modifiedDate.slice(5, 7)) || 0) : folderMonth;
+      const knownGenres = /^(latino|bachata|cubat[oó]n|cumbia|dancehall|dembow|regga?eton|electro|guaracha|merengue|t[ií]pico|moombahton|hip[ -]?hop|reggae|techno|transici[oó]n|segway|trap|rock|salsa|afro[ -]?house|tech[ -]?house|amapiano|mashup|house|latin[ -]?house|open[ -]?show|old[ -]?school)$/i;
+      const genrePart = inStore
+        ? (folderParts.find(p => knownGenres.test(String(p).trim())) || 'Tienda')
+        : (folderParts.find(p => !monthFromFolder(p)) || (media === 'video' ? 'Video' : 'Audio'));
       return { id: x.id, path: x.path_lower, name: x.name, label: x.name.replace(/\.[^.]+$/, ''), ext, size: x.size || 0, modified: modified, added: inStore ? modifiedDate : '', genre: genrePart || 'Dropbox', year, month, video: VIDEO.has(ext) };
     }).filter(x => x.ext && Number(x.year) >= 2012 && Number(x.year) <= 2027 && (media === 'video' ? VIDEO.has(x.ext) : ['mp3','wav','m4a','aac','flac','ogg'].includes(x.ext)));
     return reply(200, { media, root, total: items.length, items, folders: folderPaths, has_more: !!result.has_more, cursor: result.has_more ? result.cursor : null });
