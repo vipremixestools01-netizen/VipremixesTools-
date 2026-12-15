@@ -3076,7 +3076,7 @@ async function loadDropboxCatalog(force=false) {
    const tiendaByYear=new Map();
    if(media==='audio'){
     const queue=['/vipremixestools.com/tienda'];let qi=0,cursorTienda='';
-    while(qi<queue.length){
+    try{while(qi<queue.length){
      const folder=queue[qi],page=await listFolderPage(folder,cursorTienda);
      for(const sub of page.folders||[])if(!queue.includes(sub))queue.push(sub);
      for(const x of page.items||[]){
@@ -3089,7 +3089,7 @@ async function loadDropboxCatalog(force=false) {
      }
      cursorTienda=page.has_more&&page.cursor?page.cursor:'';
      if(!cursorTienda)qi++;
-    }
+    }}catch(e){console.warn('No se pudo leer la carpeta tienda de Dropbox:',e.message);}
    }
    const missingDropboxYears=[];
    for(const year of years){
