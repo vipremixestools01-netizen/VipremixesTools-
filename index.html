@@ -5926,7 +5926,9 @@ function updGroups(year) {
     const g = {};
     if (currentCatalogSource === 'dropbox') {
         updTrackList().forEach(t => {
-            if (updModeTrack(t) && Number(t.updYear) === Number(year) && t.updMonth >= 1 && t.updMonth <= 12) {
+            // Updates Audio solo usa archivos de /audio; nunca mezcla /tienda ni /video.
+            const sourcePath=String(t.path||'').replace(/^dropbox:/i,'').toLowerCase();
+            if (sourcePath.startsWith('/vipremixestools.com/audio/') && updModeTrack(t) && Number(t.updYear) === Number(year) && t.updMonth >= 1 && t.updMonth <= 12) {
                 if (!g[t.updMonth]) g[t.updMonth] = {};
                 const un = t.updName || 'Archivos sueltos del mes';
                 if (!g[t.updMonth][un]) g[t.updMonth][un] = [];
