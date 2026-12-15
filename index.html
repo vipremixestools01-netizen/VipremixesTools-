@@ -3072,25 +3072,38 @@ async function loadDropboxCatalog(force=false) {
    // Si Dropbox no devuelve una carpeta de año, jamás publicar []: eso borraría la copia compartida existente.
    const tiendaByYear=new Map();
    if(media==='audio'){
-    const queue=['/vipremixestools.com/tienda'];let qi=0,cursorTienda='';
-    try{while(qi<queue.length){
-     const folder=queue[qi],page=await listFolderPage(folder,cursorTienda);
-     for(const sub of page.folders||[])if(!queue.includes(sub))queue.push(sub);
-     for(const x of page.items||[]){
-      const parts=String(x.path||'').split('/').filter(Boolean);
-      // Las carpetas de TIENDA son actualizaciones mixtas, no géneros.
-      // La fecha entre corchetes del nombre de actualización es la fecha que se muestra en el catálogo.
-      const folderDate=parts.map(p=>p.match(/(20\d{2})-(\d{2})-(\d{2})/)).find(Boolean);
-      const added=folderDate ? folderDate[1]+'-'+folderDate[2]+'-'+folderDate[3] : String(x.added||x.modified||'').slice(0,10);
-      const year=Number(x.year)||Number(added.slice(0,4));
-      if(!Number.isInteger(year)||year<2023||year>2027)continue;
-      const item={...x,year,month:Number(x.month)||Number(added.slice(5,7))||0,genre:'Tienda',added};
-      if(!tiendaByYear.has(year))tiendaByYear.set(year,[]);
-      tiendaByYear.get(year).push(item);
-     }
-     cursorTienda=page.has_more&&page.cursor?page.cursor:'';
-     if(!cursorTienda)qi++;
-    }}catch(e){console.warn('No se pudo leer la carpeta tienda de Dropbox:',e.message);}
+    // TIENDA es un árbol independiente: Año / Mes / carpeta de actualización / archivos.
+    // Cada carpeta mantiene su propio cursor para recorrer todas las páginas.
+    const tiendaRoot='/vipremixestools.com/tienda';
+    const queue=[tiendaRoot],seenFolders=new Set();
+    while(queue.length){
+     const folder=queue.shift();
+     if(seenFolders.has(String(folder).toLowerCase()))continue;
+     seenFolders.add(String(folder).toLowerCase());
+     let cursorTienda='';
+     do{
+      const page=await listFolderPage(folder,cursorTienda);
+      for(const sub of page.folders||[])if(!seenFolders.has(String(sub).toLowerCase()))queue.push(sub);
+      for(const x of page.items||[]){
+       const filePath=String(x.path||x.path_display||'');
+       const parts=filePath.split('/').filter(Boolean);
+       const tiendaIndex=parts.findIndex(p=>p.toLowerCase()==='tienda');
+       const relative=tiendaIndex>=0?parts.slice(tiendaIndex+1,-1):parts.slice(-2,-1);
+       const yearFolder=relative.find(p=>/^20\\d{2}$/.test(p));
+       const folderDate=parts.map(p=>p.match(/(20\\d{2})-(\\d{2})-(\\d{2})/)).find(Boolean);
+       const added=folderDate?folderDate[1]+'-'+folderDate[2]+'-'+folderDate[3]:String(x.added||x.modified||'').slice(0,10);
+       const year=Number(yearFolder)||Number(x.year)||Number(added.slice(0,4));
+       if(!Number.isInteger(year)||year<2023||year>2027)continue;
+       const monthFolder=relative.find(p=>/^(0?[1-9]|1[0-2])(?:[-_ ].*)?$/.test(p)||/enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre/i.test(p));
+       const month=Number(x.month)||Number((monthFolder||'').match(/^(0?[1-9]|1[0-2])/)?.[1])||Number(added.slice(5,7))||0;
+       // TIENDA contiene updates mixtos: el género se detecta desde el nombre del remix.
+       const item={...x,year,month,genre:'Tienda',added};
+       if(!tiendaByYear.has(year))tiendaByYear.set(year,[]);
+       tiendaByYear.get(year).push(item);
+      }
+      cursorTienda=page.has_more&&page.cursor?page.cursor:'';
+     }while(cursorTienda);
+    }
    }
    const missingDropboxYears=[];
    for(const year of years){
