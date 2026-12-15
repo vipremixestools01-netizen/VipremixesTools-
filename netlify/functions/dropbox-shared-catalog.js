@@ -97,8 +97,8 @@ exports.handler = async event => {
       if (body.action === 'publish-chunk') {
         const year = Number(body.year), uploadId = String(body.uploadId || ''), index = Number(body.index), items = body.items;
         if (!Number.isInteger(year) || year < 2012 || year > 2027 || !/^[a-zA-Z0-9_-]{8,80}$/.test(uploadId) || !Number.isInteger(index) || index < 0 || !Array.isArray(items) || items.length > 2000) return reply(400, { error: 'Bloque de publicación inválido.' });
-        const root = '/vipremixestools.com/' + (media === 'video' ? 'video' : 'audio') + '/' + year;
-        for (const item of items) if (!item || typeof item.path !== 'string' || !item.path.toLowerCase().startsWith(root.toLowerCase() + '/')) return reply(400, { error: 'Ruta fuera del año autorizado.' });
+        const roots = media === 'audio' ? ['/vipremixestools.com/audio/' + year + '/', '/vipremixestools.com/tienda/'] : ['/vipremixestools.com/video/' + year + '/'];
+        for (const item of items) if (!item || typeof item.path !== 'string' || !roots.some(root => item.path.toLowerCase().startsWith(root.toLowerCase()))) return reply(400, { error: 'Ruta fuera de las carpetas autorizadas.' });
         await store.setJSON(media + ':' + year + ':stage:' + uploadId + ':' + index, { items });
         return reply(200, { ok: true, index, count: items.length });
       }
@@ -124,9 +124,9 @@ exports.handler = async event => {
       const items = body.items;
       if (!Number.isInteger(year) || year < 2012 || year > 2027) return reply(400, { error: 'Año inválido.' });
       if (!Array.isArray(items) || items.length > 100000) return reply(400, { error: 'Contenido de catálogo inválido.' });
-      const root = '/vipremixestools.com/' + (media === 'video' ? 'video' : 'audio') + '/' + year;
+      const roots = media === 'audio' ? ['/vipremixestools.com/audio/' + year + '/', '/vipremixestools.com/tienda/'] : ['/vipremixestools.com/video/' + year + '/' ];
       for (const item of items) {
-        if (!item || typeof item.path !== 'string' || !item.path.toLowerCase().startsWith(root.toLowerCase() + '/')) {
+        if (!item || typeof item.path !== 'string' || !roots.some(root => item.path.toLowerCase().startsWith(root.toLowerCase()))) {
           return reply(400, { error: 'El catálogo contiene una ruta fuera del año autorizado.' });
         }
       }
