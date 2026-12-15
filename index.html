@@ -2942,7 +2942,7 @@ function dbxApplyNameData(t){
   if(bpm) t.bpm = bpm;
   // Género: primero el escrito entre paréntesis en el nombre, luego la carpeta, y si no hay, cualquier parte del nombre.
   const tagged = (name.match(/[(\[][^)\]]*[)\]]/g) || []).join(' ');
-  const g = matchGenre(tagged) || ((!t.genre || t.genre === 'Dropbox') && matchGenre(name));
+  const g = matchGenre(tagged) || ((!t.genre || t.genre === 'Dropbox' || t.genre === 'Tienda') && matchGenre(name));
   if(g) t.genre = g;
   t.rating = ratingFromName(t.title) || ratingFromName(t.dropboxName) || t.rating || '';
   t._info = null; t._types = null;
@@ -2976,7 +2976,7 @@ async function loadDropboxCatalog(force=false) {
  const loaded=media==='video'?dropboxVideoLoaded:dropboxAudioLoaded, loading=media==='video'?dropboxVideoLoading:dropboxAudioLoading;
  if(loading)return loading;
  // No reutilizar un estado "loaded" vacío: puede dejar el catálogo en blanco tras un intento fallido.
- if(loaded&&!force&&currentDropboxTracks().length){
+ if(loaded&&!force&&currentDropboxTracks().length&&media==='video'){
   const readyStatus=document.getElementById('dropboxCatalogStatus');
   if(readyStatus&&isAdmin)readyStatus.textContent=currentDropboxTracks().length.toLocaleString('es-DO')+' elementos cargados desde Dropbox.';
   return currentDropboxTracks();
