@@ -24,11 +24,11 @@ h1{font-size:clamp(2.5rem,7vw,5rem);line-height:.98;margin:16px 0;font-weight:95
 </style></head>
 <body>
 <header><div class="brand">VIP<span>REMIXES</span>TOOLS</div><a class="back" href="https://vipremixestools.com">← Volver a la web</a></header>
-<main><div class="eyebrow">APLICACIÓN OFICIAL · VERSIÓN 2.5.0 · ACTUALIZADA 17 DIC 2026</div><h1>VIPREMIXESTOOLS<br><span>DJ APP</span></h1><p class="lead">Descarga la aplicación para tu computadora. Selecciona tu sistema operativo y obtén el instalador oficial actualizado.</p>
+<main><div class="eyebrow">APLICACIÓN OFICIAL · VERSIÓN 2.5.1 · ACTUALIZADA 17 DIC 2026</div><h1>VIPREMIXESTOOLS<br><span>DJ APP</span></h1><p class="lead">Descarga la aplicación para tu computadora. Selecciona tu sistema operativo y obtén el instalador oficial actualizado.</p>
 <section class="cards">
-<article class="card"><div class="icon">🪟</div><h2>Windows</h2><p>Instalador para Windows 10 y Windows 11 · 64 bits.</p><a class="btn" id="downloadWin" href="https://github.com/vipremixestools01-netizen/vipremixestools-dj-app/releases">CONSULTANDO VERSIÓN 2.5.0…</a></article>
-<article class="card"><div class="icon">🍎</div><h2>macOS · Apple Silicon</h2><p>Para Mac con procesadores Apple M1, M2, M3, M4 o posteriores.</p><a class="btn" id="downloadArm" href="https://github.com/vipremixestools01-netizen/vipremixestools-dj-app/releases">CONSULTANDO VERSIÓN 2.5.0…</a></article>
-<article class="card"><div class="icon">💻</div><h2>macOS · Intel</h2><p>Instalador para computadoras Mac con procesador Intel.</p><a class="btn" id="downloadIntel" href="https://github.com/vipremixestools01-netizen/vipremixestools-dj-app/releases">CONSULTANDO VERSIÓN 2.5.0…</a></article>
+<article class="card"><div class="icon">🪟</div><h2>Windows</h2><p>Instalador para Windows 10 y Windows 11 · 64 bits.</p><a class="btn" id="downloadWin" href="https://github.com/vipremixestools01-netizen/vipremixestools-dj-app/releases">CONSULTANDO VERSIÓN 2.5.1…</a></article>
+<article class="card"><div class="icon">🍎</div><h2>macOS · Apple Silicon</h2><p>Para Mac con procesadores Apple M1, M2, M3, M4 o posteriores.</p><a class="btn" id="downloadArm" href="https://github.com/vipremixestools01-netizen/vipremixestools-dj-app/releases">CONSULTANDO VERSIÓN 2.5.1…</a></article>
+<article class="card"><div class="icon">💻</div><h2>macOS · Intel</h2><p>Instalador para computadoras Mac con procesador Intel.</p><a class="btn" id="downloadIntel" href="https://github.com/vipremixestools01-netizen/vipremixestools-dj-app/releases">CONSULTANDO VERSIÓN 2.5.1…</a></article>
 </section><script>
 (async()=>{
  const api='https://api.github.com/repos/vipremixestools01-netizen/vipremixestools-dj-app/releases';
@@ -37,8 +37,8 @@ h1{font-size:clamp(2.5rem,7vw,5rem);line-height:.98;margin:16px 0;font-weight:95
  try{
   const response=await fetch(api);if(!response.ok)throw new Error('No se pudo consultar GitHub');
   const releases=await response.json();
-  const release=releases.find(x=>!x.draft&&!x.prerelease&&x.tag_name==='v2.5.0');
-  if(!release)throw new Error('Los instaladores 2.5.0 todavía se están preparando.');
+  const release=releases.find(x=>!x.draft&&!x.prerelease&&x.tag_name==='v2.5.1');
+  if(!release)throw new Error('Los instaladores 2.5.1 todavía se están preparando.');
   const patterns={win:/Windows-x64\.exe$/i,arm:/macOS-Apple-Silicon\.dmg$/i,intel:/macOS-Intel\.dmg$/i};
   for(const key of Object.keys(ids)){
    const asset=release.assets.find(a=>patterns[key].test(a.name));
