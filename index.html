@@ -4627,23 +4627,10 @@ async function renderAdminDashboard() {
     if (error) { box.textContent = error.message; return; }
     const now = new Date();
     const isActive = u => !!(u.membership_expires && new Date(u.membership_expires) > now);
-    const paid = data.filter(isActive);
+    const paid = data.filter(isActive).sort((x, y) => new Date(x.membership_expires) - new Date(y.membership_expires));
     const free = data.filter(u => !isActive(u));
-    const planOf = u => {
-        const p = String(u.membership_plan || '').toLowerCase();
-        if (['monthly','mensual','1m','30'].includes(p)) return 'monthly';
-        if (['6m','6months','6_months','semestral','semiannual'].includes(p)) return '6m';
-        if (['12m','12months','12_months','anual','annual','yearly'].includes(p)) return '12m';
-        return 'unclassified';
-    };
-    const groups = {
-        monthly: paid.filter(u => planOf(u) === 'monthly'),
-        six: paid.filter(u => planOf(u) === '6m'),
-        twelve: paid.filter(u => planOf(u) === '12m'),
-        unknown: paid.filter(u => planOf(u) === 'unclassified')
-    };
     const userCell = u => `<td class="py-2 pr-3 text-white">${escapeHtml(u.username || '')}<div class="text-slate-500">${escapeHtml(u.email || '')}</div></td>`;
-    const paidRows = users => users.sort((x, y) => new Date(x.membership_expires) - new Date(y.membership_expires)).map(u => {
+    const paidRows = paid.map(u => {
         const exp = new Date(u.membership_expires);
         const days = Math.ceil((exp - now) / 86400000);
         return `<tr class="border-b border-brand-border/40">${userCell(u)}
@@ -4659,24 +4646,16 @@ async function renderAdminDashboard() {
         <td class="py-2 text-right whitespace-nowrap"><button onclick="activateMember('${u.id}',30)" class="bg-brand-crimson text-white px-2.5 py-1 rounded-lg mr-1">+30 días</button><button onclick="activateMember('${u.id}',183)" class="bg-brand-cardBg border border-brand-border text-white px-2.5 py-1 rounded-lg mr-1">+6 meses</button><button onclick="activateMember('${u.id}',365)" class="bg-brand-cardBg border border-brand-border text-white px-2.5 py-1 rounded-lg">+1 año</button>${del}</td></tr>`;
     }).join('');
     const empty = t => `<tr><td class="py-3 text-slate-500" colspan="3">${t}</td></tr>`;
-    const section = (title, count, rows, color, message) => `<h3 class="text-sm font-extrabold ${color} mb-2 mt-6">${title} · ${count}</h3><div class="overflow-x-auto mb-5"><table class="w-full text-xs text-left">${rows || empty(message)}</table></div>`;
-    box.innerHTML = `<p class="text-sm text-slate-300 mb-4">Remixes: <b>${allRemixes.length}</b> · Usuarios: <b>${data.length}</b> · Premium: <b>${paid.length}</b> · Free: <b>${free.length}</b></p>
-    ${section('Mensuales', groups.monthly.length, paidRows(groups.monthly), 'text-emerald-400', 'No hay usuarios mensuales.')}
-    ${section('Membresías de 6 meses', groups.six.length, paidRows(groups.six), 'text-sky-400', 'No hay usuarios semestrales.')}
-    ${section('Membresías de 12 meses', groups.twelve.length, paidRows(groups.twelve), 'text-violet-400', 'No hay usuarios anuales.')}
-    ${section('Por clasificar · plan antiguo no identificado', groups.unknown.length, paidRows(groups.unknown), 'text-amber-400', 'No hay usuarios pendientes de clasificar.')}
-    <h3 class="text-sm font-extrabold text-slate-300 mb-2 mt-6"><i class="fa-solid fa-user mr-1"></i> Usuarios Free · ${free.length}</h3>
+    box.innerHTML = `<p class="text-sm text-slate-300 mb-4">Remixes: <b>${allRemixes.length}</b> &middot; Usuarios: <b>${data.length}</b> &middot; Premium: <b>${paid.length}</b> &middot; Free: <b>${free.length}</b></p>
+    <h3 class="text-sm font-extrabold text-emerald-500 mb-2"><i class="fa-solid fa-crown mr-1"></i> Usuarios Premium (pagan) &middot; ${paid.length}</h3>
+    <div class="overflow-x-auto mb-8"><table class="w-full text-xs text-left">${paidRows || empty('Aún no hay usuarios con membresía activa.')}</table></div>
+    <h3 class="text-sm font-extrabold text-slate-300 mb-2"><i class="fa-solid fa-user mr-1"></i> Usuarios Free &middot; ${free.length}</h3>
     <div class="overflow-x-auto"><table class="w-full text-xs text-left">${freeRows || empty('No hay usuarios free.')}</table></div>`;
 }
 
 async function activateMember(id, days) {
     const { error } = await sb.rpc('activate_member', { target: id, days });
     if (error) { alert(error.message); return; }
-    const membership_plan = days <= 30 ? 'monthly' : (days <= 200 ? '6m' : '12m');
-    const saved = await sb.from('profiles').update({ membership_plan }).eq('id', id);
-    if (saved.error) {
-        alert('La membresía fue activada, pero falta agregar la columna membership_plan en Supabase. Ejecuta el archivo supabase/migrations/20261217_add_membership_plan.sql del repositorio para guardar y separar los planes.');
-    }
     renderAdminDashboard();
 }
 
@@ -4684,13 +4663,11 @@ async function setMembership(id, mode) {
     const msg = mode === 'delete' ? '¿Eliminar por completo la membresía de este usuario?' : '¿Desactivar la membresía de este usuario ahora mismo? Podrás reactivarla con +30 días o +1 año.';
     if (!confirm(msg)) return;
     const value = mode === 'delete' ? null : new Date().toISOString();
-    const changes = { membership_expires: value };
-    if (mode === 'delete') changes.membership_plan = null;
-    const r1 = await sb.from('profiles').update(changes).eq('id', id).select('id');
+    // Intento 1: actualización directa. Intento 2: función segura set_membership (ver SQL de instalación).
+    const r1 = await sb.from('profiles').update({ membership_expires: value }).eq('id', id).select('id');
     if (r1.error || !r1.data || !r1.data.length) {
         const r2 = await sb.rpc('set_membership', { target: id, new_expires: value });
-        if (r2.error) { alert('No se pudo cambiar la membresía. Detalle: ' + r2.error.message); return; }
-        if (mode === 'delete') await sb.from('profiles').update({ membership_plan: null }).eq('id', id);
+        if (r2.error) { alert('No se pudo cambiar la membresía. Falta crear la función set_membership en Supabase (ejecuta el SQL que te di). Detalle: ' + r2.error.message); return; }
     }
     renderAdminDashboard();
 }
