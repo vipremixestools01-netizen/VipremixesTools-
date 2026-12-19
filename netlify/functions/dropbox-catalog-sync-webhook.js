@@ -45,7 +45,8 @@ exports.handler = async event => {
 
     // Dropbox sends account identifiers here. The worker performs the full,
     // authoritative list_folder scan and atomically refreshes the shared catalog.
-    const base = (process.env.URL || process.env.DEPLOY_PRIME_URL || 'https://vipremixestools.com').replace(/\\/+$/, '');
+    let base = process.env.URL || process.env.DEPLOY_PRIME_URL || 'https://vipremixestools.com';
+    while (base.endsWith('/')) base = base.slice(0, -1);
     const response = await fetch(base + '/.netlify/functions/dropbox-catalog-sync-background', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + refreshToken }
