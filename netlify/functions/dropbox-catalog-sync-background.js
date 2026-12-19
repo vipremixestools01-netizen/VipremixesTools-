@@ -1,5 +1,6 @@
-// Background worker for full Dropbox catalog synchronization.
-// Invoked only by the hourly scheduled starter; visitors never scan Dropbox.
+// Dropbox catalog worker.
+// First run builds the complete catalog and stores a Dropbox cursor.
+// Later runs consume only changes since that cursor (including deletions).
 
 const YEARS = Array.from({ length: 16 }, (_, i) => 2012 + i);
 const CATALOG_CHUNK_SIZE = 4000;
@@ -52,7 +53,10 @@ async function dropboxPost(path, token, body) {
       await sleep(wait);
       continue;
     }
-    throw new Error('Dropbox API ' + response.status + ': ' + (data.error_summary || data.error || 'Error desconocido'));
+    const error = new Error('Dropbox API ' + response.status + ': ' + (data.error_summary || data.error || 'Error desconocido'));
+    error.status = response.status;
+    error.dropboxError = data.error_summary || '';
+    throw error;
   }
 }
 
@@ -64,21 +68,20 @@ async function listAllFiles(root, token) {
   const files = [];
   let pages = 0;
   while (true) {
-    pages++;
     for (const entry of page.entries || []) {
       if (entry['.tag'] === 'file') files.push(entry);
     }
     if (!page.has_more) break;
     if (!page.cursor) throw new Error('Dropbox indicó más resultados, pero no entregó cursor.');
     page = await dropboxPost('/files/list_folder/continue', token, { cursor: page.cursor });
-    if (pages > 200) throw new Error('Se alcanzó el límite de seguridad de páginas de Dropbox.');
+    pages++;
+    if (pages > 2000) throw new Error('Se alcanzó el límite de seguridad de páginas de Dropbox.');
   }
-  return files;
+  return { files, cursor: page.cursor };
 }
 
 function monthFromFolder(value) {
   const raw = String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  // Prefer the written month name: "Update 02 diciembre" means December, not February.
   for (const [name, number] of Object.entries(MONTHS)) {
     if (new RegExp('(?:^|[^a-z])' + name + '(?:$|[^a-z])', 'i').test(raw)) return number;
   }
@@ -109,7 +112,7 @@ function normalizeFile(file, media) {
   const month = folderParts.map(monthFromFolder).find(Boolean) || 0;
   const isUpdateFolder = folderParts.some(part => /^(?:update|updates|actualizacion|actualización)\b/i.test(String(part).trim()));
   const genre = folderParts.find(part => !monthFromFolder(part) && !/^(?:update|updates|actualizacion|actualización)\b/i.test(String(part).trim())) || (media === 'video' ? 'Video' : 'Audio');
-  const uploadDate = santoDomingoDate(file.server_modified) || (isUpdateFolder ? santoDomingoDate(new Date()) : '');
+  const uploadDate = santoDomingoDate(file.server_modified);
   return {
     id: file.id, path: file.path_lower || file.path_display, name,
     label: name.replace(/\.[^.]+$/, ''), ext, size: file.size || 0,
@@ -118,34 +121,137 @@ function normalizeFile(file, media) {
   };
 }
 
-async function syncMedia(media, token, store) {
-  const root = ROOTS[media];
-  const files = await listAllFiles(root, token);
+async function writeYear(store, media, year, items) {
+  items.sort((a, b) => String(b.modified || '').localeCompare(String(a.modified || '')));
+  const updatedAt = new Date().toISOString();
+  const chunks = Math.ceil(items.length / CATALOG_CHUNK_SIZE);
+  for (let i = 0; i < chunks; i++) {
+    await store.setJSON(media + ':' + year + ':chunk:' + i, {
+      items: items.slice(i * CATALOG_CHUNK_SIZE, (i + 1) * CATALOG_CHUNK_SIZE),
+      updatedAt
+    });
+  }
+  const previous = await store.get(media + ':' + year + ':meta', { type: 'json', consistency: 'strong' });
+  for (let i = chunks; i < (previous && Number(previous.chunks) || 0); i++) {
+    await store.delete(media + ':' + year + ':chunk:' + i);
+  }
+  await store.setJSON(media + ':' + year + ':meta', { chunks, count: items.length, updatedAt });
+}
+
+async function readYear(store, media, year) {
+  const meta = await store.get(media + ':' + year + ':meta', { type: 'json', consistency: 'strong' });
+  const items = [];
+  for (let i = 0; i < (meta && Number(meta.chunks) || 0); i++) {
+    const chunk = await store.get(media + ':' + year + ':chunk:' + i, { type: 'json', consistency: 'strong' });
+    if (chunk && Array.isArray(chunk.items)) items.push(...chunk.items);
+  }
+  return items;
+}
+
+async function fullSyncMedia(media, token, store) {
+  const { files, cursor } = await listAllFiles(ROOTS[media], token);
   const byYear = new Map(YEARS.map(year => [year, []]));
   for (const file of files) {
     const item = normalizeFile(file, media);
     if (item) byYear.get(Number(item.year)).push(item);
   }
-  for (const year of YEARS) {
-    const items = byYear.get(year);
-    const updatedAt = new Date().toISOString();
-    const chunks = Math.ceil(items.length / CATALOG_CHUNK_SIZE);
-    for (let i = 0; i < chunks; i++) {
-      await store.setJSON(media + ':' + year + ':chunk:' + i, {
-        items: items.slice(i * CATALOG_CHUNK_SIZE, (i + 1) * CATALOG_CHUNK_SIZE),
-        updatedAt
-      });
-    }
-    const previous = await store.get(media + ':' + year + ':meta', { type: 'json', consistency: 'strong' });
-    for (let i = chunks; i < (previous && Number(previous.chunks) || 0); i++) {
-      await store.delete(media + ':' + year + ':chunk:' + i);
-    }
-    await store.setJSON(media + ':' + year + ':meta', { chunks, count: items.length, updatedAt });
-  }
+  for (const year of YEARS) await writeYear(store, media, year, byYear.get(year));
   await store.setJSON(media + ':ready', {
     ready: true, updatedAt: new Date().toISOString(), totalFiles: files.length
   });
-  return { media, scanned: files.length, years: YEARS.length };
+  // Save cursor only after the complete catalog has been written successfully.
+  if (cursor) await store.set(media + ':cursor', cursor);
+  return { media, mode: 'full-baseline', scanned: files.length, years: YEARS.length };
+}
+
+function yearFromPath(path) {
+  const parts = String(path || '').split('/').filter(Boolean);
+  const part = parts.find(value => /^20\d{2}$/.test(value));
+  const year = Number(part || 0);
+  return YEARS.includes(year) ? year : 0;
+}
+
+async function incrementalSyncMedia(media, token, store) {
+  const cursor = await store.get(media + ':cursor');
+  if (!cursor) return fullSyncMedia(media, token, store);
+
+  let page;
+  try {
+    page = await dropboxPost('/files/list_folder/continue', token, { cursor });
+  } catch (error) {
+    // An expired/invalid cursor requires one safe full baseline rebuild.
+    if (/reset|invalid|cursor/i.test(String(error.dropboxError || error.message))) {
+      console.warn('[dropbox-catalog] Cursor reset for ' + media + '; rebuilding baseline.');
+      await store.delete(media + ':cursor');
+      return fullSyncMedia(media, token, store);
+    }
+    throw error;
+  }
+
+  const changes = [];
+  let pages = 0;
+  while (true) {
+    changes.push(...(page.entries || []));
+    if (!page.has_more) break;
+    if (!page.cursor) throw new Error('Dropbox indicó más cambios, pero no entregó cursor.');
+    page = await dropboxPost('/files/list_folder/continue', token, { cursor: page.cursor });
+    pages++;
+    if (pages > 2000) throw new Error('Se alcanzó el límite de seguridad de páginas de cambios.');
+  }
+
+  const touchedYears = new Set();
+  const updates = new Map();
+  for (const entry of changes) {
+    const path = entry.path_lower || entry.path_display || '';
+    const year = yearFromPath(path);
+    if (year) touchedYears.add(year);
+    if (entry['.tag'] === 'file') {
+      const item = normalizeFile(entry, media);
+      if (item) {
+        const itemYear = Number(item.year);
+        touchedYears.add(itemYear);
+        if (!updates.has(itemYear)) updates.set(itemYear, []);
+        updates.get(itemYear).push(item);
+      }
+    }
+  }
+
+  let changedFiles = 0;
+  for (const year of touchedYears) {
+    const current = await readYear(store, media, year);
+    const byPath = new Map(current.map(item => [String(item.path || '').toLowerCase(), item]));
+    const byId = new Map(current.filter(item => item.id).map(item => [item.id, item]));
+    for (const entry of changes) {
+      const path = String(entry.path_lower || entry.path_display || '').toLowerCase();
+      if (yearFromPath(path) !== year) continue;
+      if (entry['.tag'] === 'deleted') {
+        if (byPath.delete(path)) changedFiles++;
+        continue;
+      }
+      if (entry['.tag'] === 'file') {
+        const normalized = normalizeFile(entry, media);
+        if (!normalized) {
+          if (byPath.delete(path)) changedFiles++;
+          continue;
+        }
+        const old = byId.get(normalized.id);
+        if (old && old.path && old.path.toLowerCase() !== String(normalized.path).toLowerCase()) {
+          byPath.delete(old.path.toLowerCase());
+        }
+        byPath.set(String(normalized.path).toLowerCase(), normalized);
+        changedFiles++;
+      }
+    }
+    await writeYear(store, media, year, Array.from(byPath.values()));
+  }
+
+  // Advance only after all changed years have been persisted.
+  if (page.cursor) await store.set(media + ':cursor', page.cursor);
+  const totalFiles = YEARS.reduce((sum, year) => sum, 0);
+  await store.setJSON(media + ':ready', {
+    ready: true, updatedAt: new Date().toISOString(), incremental: true
+  });
+  return { media, mode: 'incremental', changes: changes.length, changedFiles, pages: pages + 1, yearsUpdated: touchedYears.size };
 }
 
 const crypto = require('crypto');
@@ -168,10 +274,23 @@ exports.handler = async event => {
     const token = await getAccessToken();
     const { getStore } = await import('@netlify/blobs');
     const store = getStore({ name: 'vipremixestools-dropbox-catalog', consistency: 'strong' });
-    const audio = await syncMedia('audio', token, store);
-    const video = await syncMedia('video', token, store);
-    console.log('[dropbox-catalog-sync-background] Complete', JSON.stringify({ audio, video, durationMs: Date.now() - startedAt }));
-    return { statusCode: 200, body: JSON.stringify({ ok: true, audio, video }) };
+
+    // A short-lived guard reduces duplicate work when Dropbox batches notifications.
+    const lockKey = 'sync:lock';
+    const existingLock = await store.get(lockKey, { type: 'json', consistency: 'strong' });
+    if (existingLock && existingLock.until > Date.now()) {
+      console.log('[dropbox-catalog-sync-background] Another sync is already running.');
+      return { statusCode: 200, body: JSON.stringify({ ok: true, skipped: 'sync-in-progress' }) };
+    }
+    await store.setJSON(lockKey, { until: Date.now() + 25 * 60 * 1000 });
+    try {
+      const audio = await incrementalSyncMedia('audio', token, store);
+      const video = await incrementalSyncMedia('video', token, store);
+      console.log('[dropbox-catalog-sync-background] Complete', JSON.stringify({ audio, video, durationMs: Date.now() - startedAt }));
+      return { statusCode: 200, body: JSON.stringify({ ok: true, audio, video }) };
+    } finally {
+      await store.delete(lockKey);
+    }
   } catch (error) {
     console.error('[dropbox-catalog-sync-background] Failed:', error && error.message || error);
     return { statusCode: 500, body: JSON.stringify({ ok: false, error: error && error.message || 'Sync failed' }) };
