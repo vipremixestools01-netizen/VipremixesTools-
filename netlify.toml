@@ -6,3 +6,6 @@
 
 [functions]
   directory = "netlify/functions"
+
+[functions."dropbox-catalog-sync"]
+  schedule = "@hourly"
