@@ -109,7 +109,7 @@ function normalizeFile(file, media) {
   const month = folderParts.map(monthFromFolder).find(Boolean) || 0;
   const isUpdateFolder = folderParts.some(part => /^(?:update|updates|actualizacion|actualización)\b/i.test(String(part).trim()));
   const genre = folderParts.find(part => !monthFromFolder(part) && !/^(?:update|updates|actualizacion|actualización)\b/i.test(String(part).trim())) || (media === 'video' ? 'Video' : 'Audio');
-  const uploadDate = santoDomingoDate(file.server_modified) || (isUpdateFolder ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santo_Domingo' }).format(new Date()) : '');
+  const uploadDate = santoDomingoDate(file.server_modified) || (isUpdateFolder ? santoDomingoDate(new Date()) : '');
   return {
     id: file.id, path: file.path_lower || file.path_display, name,
     label: name.replace(/\.[^.]+$/, ''), ext, size: file.size || 0,
