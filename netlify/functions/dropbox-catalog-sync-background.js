@@ -247,9 +247,13 @@ async function incrementalSyncMedia(media, token, store) {
 
   // Advance only after all changed years have been persisted.
   if (page.cursor) await store.set(media + ':cursor', page.cursor);
-  const totalFiles = YEARS.reduce((sum, year) => sum, 0);
+  let totalFiles = 0;
+  for (const year of YEARS) {
+    const meta = await store.get(media + ':' + year + ':meta', { type: 'json', consistency: 'strong' });
+    totalFiles += Number(meta && meta.count || 0);
+  }
   await store.setJSON(media + ':ready', {
-    ready: true, updatedAt: new Date().toISOString(), incremental: true
+    ready: true, updatedAt: new Date().toISOString(), totalFiles, incremental: true
   });
   return { media, mode: 'incremental', changes: changes.length, changedFiles, pages: pages + 1, yearsUpdated: touchedYears.size };
 }
