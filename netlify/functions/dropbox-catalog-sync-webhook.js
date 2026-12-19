@@ -1,4 +1,4 @@
-// Dropbox webhook: starts a background catalog sync whenever Dropbox reports changes.
+// Dropbox webhook: starts an incremental cursor-based catalog sync when Dropbox reports changes.
 const crypto = require('crypto');
 
 function safeEqualHex(a, b) {
@@ -43,8 +43,8 @@ exports.handler = async event => {
       return { statusCode: 401, body: 'Invalid signature' };
     }
 
-    // Dropbox sends account identifiers here. The worker performs the full,
-    // authoritative list_folder scan and atomically refreshes the shared catalog.
+    // Dropbox sends account identifiers here. The worker consumes changes from its
+    // saved Dropbox cursor; it performs a full baseline only when no cursor exists.
     let base = process.env.URL || process.env.DEPLOY_PRIME_URL || 'https://vipremixestools.com';
     while (base.endsWith('/')) base = base.slice(0, -1);
     const response = await fetch(base + '/.netlify/functions/dropbox-catalog-sync-background', {
