@@ -6,7 +6,6 @@ const CATALOG_CHUNK_SIZE = 4000;
 const ROOTS = {
   audio: '/vipremixestools.com/Audio',
   video: '/vipremixestools.com/Video',
-  tienda: '/vipremixestools.com/tienda'
 };
 const VIDEO_EXT = new Set(['mp4','mov','m4v','webm','avi','mkv','mpeg','mpg','m2v','3gp','ts','mts','m2ts','vob','wmv','flv','ogv']);
 const AUDIO_EXT = new Set(['mp3','wav','m4a','aac','flac','ogg']);
@@ -93,18 +92,17 @@ function normalizeFile(file, media) {
   if (!(media === 'video' ? VIDEO_EXT : AUDIO_EXT).has(ext)) return null;
   const fullPath = String(file.path_display || file.path_lower || '');
   const parts = fullPath.split('/').filter(Boolean);
-  const inStore = fullPath.toLowerCase().startsWith(ROOTS.tienda.toLowerCase() + '/');
   const modifiedDate = String(file.server_modified || '').slice(0, 10);
   const yearIndex = parts.findIndex(part => /^20\d{2}$/.test(part));
-  const year = yearIndex >= 0 ? Number(parts[yearIndex]) : (inStore && /^20\d{2}-/.test(modifiedDate) ? Number(modifiedDate.slice(0, 4)) : 0);
+  const year = yearIndex >= 0 ? Number(parts[yearIndex]) : 0;
   if (!YEARS.includes(year)) return null;
-  const folderParts = parts.slice(yearIndex >= 0 ? yearIndex + 1 : (inStore ? 2 : 0), -1);
-  const month = folderParts.map(monthFromFolder).find(Boolean) || (inStore && /^20\d{2}-\d{2}-/.test(modifiedDate) ? Number(modifiedDate.slice(5, 7)) : 0);
-  const genre = folderParts.find(part => !monthFromFolder(part)) || (inStore ? 'Tienda' : (media === 'video' ? 'Video' : 'Audio'));
+  const folderParts = parts.slice(yearIndex >= 0 ? yearIndex + 1 : 0, -1);
+  const month = folderParts.map(monthFromFolder).find(Boolean) || 0;
+  const genre = folderParts.find(part => !monthFromFolder(part)) || (media === 'video' ? 'Video' : 'Audio');
   return {
     id: file.id, path: file.path_lower || file.path_display, name,
     label: name.replace(/\.[^.]+$/, ''), ext, size: file.size || 0,
-    modified: file.server_modified || '', added: inStore ? modifiedDate : '', genre, year: String(year), month,
+    modified: file.server_modified || '', added: '', genre, year: String(year), month,
     video: media === 'video'
   };
 }
@@ -112,13 +110,6 @@ function normalizeFile(file, media) {
 async function syncMedia(media, token, store) {
   const root = ROOTS[media];
   const files = await listAllFiles(root, token);
-  if (media === 'audio') {
-    const tiendaFiles = await listAllFiles(ROOTS.tienda, token).catch(error => {
-      console.warn('[dropbox-catalog-sync-background] La carpeta tienda aún no está disponible:', error.message);
-      return [];
-    });
-    files.push(...tiendaFiles);
-  }
   const byYear = new Map(YEARS.map(year => [year, []]));
   for (const file of files) {
     const item = normalizeFile(file, media);
