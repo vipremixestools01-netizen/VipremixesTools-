@@ -77,7 +77,7 @@ async function listAllFiles(root, token) {
 }
 
 function monthFromFolder(value) {
-  const raw = String(value || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '');
+  const raw = String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   // Prefer the written month name: "Update 02 diciembre" means December, not February.
   for (const [name, number] of Object.entries(MONTHS)) {
     if (new RegExp('(?:^|[^a-z])' + name + '(?:$|[^a-z])', 'i').test(raw)) return number;
@@ -102,17 +102,17 @@ function normalizeFile(file, media) {
   if (!(media === 'video' ? VIDEO_EXT : AUDIO_EXT).has(ext)) return null;
   const fullPath = String(file.path_display || file.path_lower || '');
   const parts = fullPath.split('/').filter(Boolean);
-  const yearIndex = parts.findIndex(part => /^20\\d{2}$/.test(part));
+  const yearIndex = parts.findIndex(part => /^20\d{2}$/.test(part));
   const year = yearIndex >= 0 ? Number(parts[yearIndex]) : 0;
   if (!YEARS.includes(year)) return null;
   const folderParts = parts.slice(yearIndex >= 0 ? yearIndex + 1 : 0, -1);
   const month = folderParts.map(monthFromFolder).find(Boolean) || 0;
-  const isUpdateFolder = folderParts.some(part => /^(?:update|updates|actualizacion|actualización)\\b/i.test(String(part).trim()));
-  const genre = folderParts.find(part => !monthFromFolder(part) && !/^(?:update|updates|actualizacion|actualización)\\b/i.test(String(part).trim())) || (media === 'video' ? 'Video' : 'Audio');
+  const isUpdateFolder = folderParts.some(part => /^(?:update|updates|actualizacion|actualización)\b/i.test(String(part).trim()));
+  const genre = folderParts.find(part => !monthFromFolder(part) && !/^(?:update|updates|actualizacion|actualización)\b/i.test(String(part).trim())) || (media === 'video' ? 'Video' : 'Audio');
   const uploadDate = santoDomingoDate(file.server_modified) || (isUpdateFolder ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santo_Domingo' }).format(new Date()) : '');
   return {
     id: file.id, path: file.path_lower || file.path_display, name,
-    label: name.replace(/\\.[^.]+$/, ''), ext, size: file.size || 0,
+    label: name.replace(/\.[^.]+$/, ''), ext, size: file.size || 0,
     modified: file.server_modified || '', added: isUpdateFolder ? uploadDate : '', genre, year: String(year), month,
     video: media === 'video'
   };
