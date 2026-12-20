@@ -3079,7 +3079,7 @@ async function djRefreshCatalog(){
 }
 
 async function loadDropboxCatalog(force=false) {
- const media=currentMode==='video'?'video':'audio', root='/vipremixestools.com/'+(media==='video'?'video':'audio');
+ const media=currentMode==='video'?'video':'audio', root='/vipremixestools.com/'+(media==='video'?'VIDEO':'AUDIO');
  const loaded=media==='video'?dropboxVideoLoaded:dropboxAudioLoaded, loading=media==='video'?dropboxVideoLoading:dropboxAudioLoading;
  if(loading)return loading;
  // No reutilizar un estado "loaded" vacío: puede dejar el catálogo en blanco tras un intento fallido.
@@ -6077,7 +6077,7 @@ function updGroups(year) {
         updTrackList().forEach(t => {
             // Updates Audio lee los archivos de /audio y de /tienda (Año / Mes / Update); nunca mezcla /video.
             const sourcePath=String(t.path||'').replace(/^dropbox:/i,'').toLowerCase();
-            if ((sourcePath.startsWith('/vipremixestools.com/audio/') || sourcePath.startsWith('/vipremixestools.com/tienda/')) && updModeTrack(t) && Number(t.updYear) === Number(year) && t.updMonth >= 1 && t.updMonth <= 12) {
+            if ((sourcePath.startsWith('/vipremixestools.com/AUDIO/') || sourcePath.startsWith('/vipremixestools.com/tienda/')) && updModeTrack(t) && Number(t.updYear) === Number(year) && t.updMonth >= 1 && t.updMonth <= 12) {
                 if (!g[t.updMonth]) g[t.updMonth] = {};
                 const un = t.updName || 'Archivos sueltos del mes';
                 if (!g[t.updMonth][un]) g[t.updMonth][un] = [];
