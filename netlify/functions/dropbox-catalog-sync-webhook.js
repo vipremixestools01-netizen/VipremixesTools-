@@ -50,7 +50,7 @@ exports.handler = async event => {
     // saved Dropbox cursor; it performs a full baseline only when no cursor exists.
     let base = process.env.URL || process.env.DEPLOY_PRIME_URL || 'https://vipremixestools.com';
     while (base.endsWith('/')) base = base.slice(0, -1);
-    const target = base + '/.netlify/functions/dropbox-catalog-sync-background';
+    const target = base + '/.netlify/functions/dropbox-catalog-sync';
     console.log('[dropbox-catalog-sync-webhook] Starting background catalog sync:', target);
     const response = await fetch(target, {
       method: 'POST',
