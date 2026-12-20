@@ -159,17 +159,12 @@ async function fullSyncMedia(media, token, store) {
     const item = normalizeFile(file, media);
     if (item) byYear.get(Number(item.year)).push(item);
   }
-  const rootPrefix = ROOTS[media].toLowerCase() + '/';
   for (const year of YEARS) {
     const list = byYear.get(year);
     const previous = await readYear(store, media, year).catch(() => []);
     const prevAdded = new Map(previous.filter(x => x && x.id && x.added).map(x => [x.id, x.added]));
     for (const item of list) if (!item.added && prevAdded.has(item.id)) item.added = prevAdded.get(item.id);
-    // Lo que publica el administrador desde otras carpetas (TIENDA) no se toca aqui.
-    const seen = new Set(list.map(x => x.id));
-    for (const old of previous) {
-      if (old && !String(old.path || '').toLowerCase().startsWith(rootPrefix) && !seen.has(old.id)) list.push(old);
-    }
+    // TIENDA ya no se usa: lo que no venga de AUDIO/VIDEO se descarta.
     await writeYear(store, media, year, list);
     console.log('[dropbox-catalog-sync-background] Year saved:', JSON.stringify({ media, year, count: list.length }));
   }
