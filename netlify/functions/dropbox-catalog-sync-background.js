@@ -61,6 +61,7 @@ async function dropboxPost(path, token, body) {
 }
 
 async function listAllFiles(root, token) {
+  console.log('[dropbox-catalog-sync-background] Baseline scan starting:', root);
   let page = await dropboxPost('/files/list_folder', token, {
     path: root, recursive: true, include_deleted: false,
     include_non_downloadable_files: false, limit: 2000
@@ -75,6 +76,7 @@ async function listAllFiles(root, token) {
     if (!page.cursor) throw new Error('Dropbox indicó más resultados, pero no entregó cursor.');
     page = await dropboxPost('/files/list_folder/continue', token, { cursor: page.cursor });
     pages++;
+    if (pages % 10 === 0) console.log('[dropbox-catalog-sync-background] Baseline progress:', JSON.stringify({ root, pages, filesSeen: files.length }));
     if (pages > 2000) throw new Error('Se alcanzó el límite de seguridad de páginas de Dropbox.');
   }
   return { files, cursor: page.cursor };
@@ -149,13 +151,18 @@ async function readYear(store, media, year) {
 }
 
 async function fullSyncMedia(media, token, store) {
+  console.log('[dropbox-catalog-sync-background] Full baseline started:', media, ROOTS[media]);
   const { files, cursor } = await listAllFiles(ROOTS[media], token);
+  console.log('[dropbox-catalog-sync-background] Dropbox listing finished:', JSON.stringify({ media, files: files.length }));
   const byYear = new Map(YEARS.map(year => [year, []]));
   for (const file of files) {
     const item = normalizeFile(file, media);
     if (item) byYear.get(Number(item.year)).push(item);
   }
-  for (const year of YEARS) await writeYear(store, media, year, byYear.get(year));
+  for (const year of YEARS) {
+    await writeYear(store, media, year, byYear.get(year));
+    console.log('[dropbox-catalog-sync-background] Year saved:', JSON.stringify({ media, year, count: byYear.get(year).length }));
+  }
   await store.setJSON(media + ':ready', {
     ready: true, updatedAt: new Date().toISOString(), totalFiles: files.length
   });
@@ -173,7 +180,11 @@ function yearFromPath(path) {
 
 async function incrementalSyncMedia(media, token, store) {
   const cursor = await store.get(media + ':cursor');
-  if (!cursor) return fullSyncMedia(media, token, store);
+  if (!cursor) {
+    console.log('[dropbox-catalog-sync-background] No cursor; full baseline required:', media);
+    return fullSyncMedia(media, token, store);
+  }
+  console.log('[dropbox-catalog-sync-background] Incremental sync started:', media);
 
   let page;
   try {
@@ -272,10 +283,16 @@ function authorized(event) {
 }
 
 exports.handler = async event => {
-  if (!authorized(event)) return { statusCode: 403, body: 'Forbidden' };
+  console.log('[dropbox-catalog-sync-background] Invocation received.');
+  if (!authorized(event)) {
+    console.error('[dropbox-catalog-sync-background] Authorization failed.');
+    return { statusCode: 403, body: 'Forbidden' };
+  }
   const startedAt = Date.now();
   try {
+    console.log('[dropbox-catalog-sync-background] Refreshing Dropbox access token.');
     const token = await getAccessToken();
+    console.log('[dropbox-catalog-sync-background] Dropbox token ready; opening catalog store.');
     const { getStore } = await import('@netlify/blobs');
     const store = getStore({ name: 'vipremixestools-dropbox-catalog', consistency: 'strong' });
 
