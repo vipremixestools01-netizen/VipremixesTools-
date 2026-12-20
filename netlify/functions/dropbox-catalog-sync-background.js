@@ -159,10 +159,21 @@ async function fullSyncMedia(media, token, store) {
     const item = normalizeFile(file, media);
     if (item) byYear.get(Number(item.year)).push(item);
   }
+  const rootPrefix = ROOTS[media].toLowerCase() + '/';
   for (const year of YEARS) {
-    await writeYear(store, media, year, byYear.get(year));
-    console.log('[dropbox-catalog-sync-background] Year saved:', JSON.stringify({ media, year, count: byYear.get(year).length }));
+    const list = byYear.get(year);
+    const previous = await readYear(store, media, year).catch(() => []);
+    const prevAdded = new Map(previous.filter(x => x && x.id && x.added).map(x => [x.id, x.added]));
+    for (const item of list) if (!item.added && prevAdded.has(item.id)) item.added = prevAdded.get(item.id);
+    // Lo que publica el administrador desde otras carpetas (TIENDA) no se toca aqui.
+    const seen = new Set(list.map(x => x.id));
+    for (const old of previous) {
+      if (old && !String(old.path || '').toLowerCase().startsWith(rootPrefix) && !seen.has(old.id)) list.push(old);
+    }
+    await writeYear(store, media, year, list);
+    console.log('[dropbox-catalog-sync-background] Year saved:', JSON.stringify({ media, year, count: list.length }));
   }
+  await store.setJSON(media + ':lastFull', { at: new Date().toISOString() });
   await store.setJSON(media + ':ready', {
     ready: true, updatedAt: new Date().toISOString(), totalFiles: files.length
   });
@@ -180,6 +191,12 @@ function yearFromPath(path) {
 
 async function incrementalSyncMedia(media, token, store) {
   const cursor = await store.get(media + ':cursor');
+  const lastFull = await store.get(media + ':lastFull', { type: 'json', consistency: 'strong' });
+  const fullAge = lastFull && lastFull.at ? Date.now() - Date.parse(lastFull.at) : Infinity;
+  if (cursor && !(fullAge < 7 * 24 * 3600 * 1000)) {
+    console.log('[dropbox-catalog-sync-background] Weekly full rebuild to clear stale entries:', media);
+    return fullSyncMedia(media, token, store);
+  }
   if (!cursor) {
     console.log('[dropbox-catalog-sync-background] No cursor; full baseline required:', media);
     return fullSyncMedia(media, token, store);
@@ -216,6 +233,7 @@ async function incrementalSyncMedia(media, token, store) {
     const path = entry.path_lower || entry.path_display || '';
     const year = yearFromPath(path);
     if (year) touchedYears.add(year);
+    else if (entry['.tag'] === 'deleted') YEARS.forEach(y => touchedYears.add(y));
     if (entry['.tag'] === 'file') {
       const item = normalizeFile(entry, media);
       if (item) {
@@ -234,9 +252,15 @@ async function incrementalSyncMedia(media, token, store) {
     const byId = new Map(current.filter(item => item.id).map(item => [item.id, item]));
     for (const entry of changes) {
       const path = String(entry.path_lower || entry.path_display || '').toLowerCase();
-      if (yearFromPath(path) !== year) continue;
+      const entryYear = yearFromPath(path);
+      if (entryYear ? entryYear !== year : entry['.tag'] !== 'deleted') continue;
       if (entry['.tag'] === 'deleted') {
         if (byPath.delete(path)) changedFiles++;
+        // Si era una carpeta, Dropbox solo avisa de la carpeta: hay que quitar todo lo que tenía dentro.
+        const prefix = path + '/';
+        for (const key of Array.from(byPath.keys())) {
+          if (key.startsWith(prefix)) { byPath.delete(key); changedFiles++; }
+        }
         continue;
       }
       if (entry['.tag'] === 'file') {
