@@ -84,10 +84,14 @@ async function listAllFiles(root, token) {
 }
 
 function monthFromFolder(value) {
-  const raw = String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const raw = String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+  // Primero buscar el nombre del mes: "Update 02 de diciembre" es diciembre.
   for (const [name, number] of Object.entries(MONTHS)) {
     if (new RegExp('(?:^|[^a-z])' + name + '(?:$|[^a-z])', 'i').test(raw)) return number;
   }
+  // El número de una carpeta Update (p. ej. "Update 02") es un número de lote,
+  // no el mes febrero. El mes se toma de la carpeta padre si está disponible.
+  if (/^(?:update|updates|actualizacion|actualizaciones)\\b/i.test(raw)) return 0;
   const numeric = raw.match(/(?:^|[^0-9])(0?[1-9]|1[0-2])(?:[^0-9]|$)/);
   return numeric ? Number(numeric[1]) : 0;
 }
