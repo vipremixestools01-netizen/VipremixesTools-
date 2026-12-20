@@ -5,8 +5,8 @@
 const YEARS = Array.from({ length: 16 }, (_, i) => 2012 + i);
 const CATALOG_CHUNK_SIZE = 4000;
 const ROOTS = {
-  audio: '/vipremixestools.com/audio',
-  video: '/vipremixestools.com/video',
+  audio: '/vipremixestools.com/AUDIO',
+  video: '/vipremixestools.com/VIDEO',
 };
 const VIDEO_EXT = new Set(['mp4','mov','m4v','webm','avi','mkv','mpeg','mpg','m2v','3gp','ts','mts','m2ts','vob','wmv','flv','ogv']);
 const AUDIO_EXT = new Set(['mp3','wav','m4a','aac','flac','ogg']);
