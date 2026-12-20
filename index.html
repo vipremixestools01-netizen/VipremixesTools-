@@ -3221,7 +3221,7 @@ async function loadDropboxCatalog(force=false) {
      }
     };
     // Dropbox no distingue mayúsculas, pero si la función del servidor sí, se prueba también «TIENDA».
-    for(const tiendaRoot of ['/vipremixestools.com/tienda','/vipremixestools.com/TIENDA']){
+    for(const tiendaRoot of []){  /* TIENDA descartada: ya no se lee */
      tiendaStats.root=tiendaRoot;tiendaStats.error='';
      try{await scanTienda(tiendaRoot);}catch(e){tiendaStats.error=e&&e.message?e.message:String(e);console.warn('TIENDA ('+tiendaRoot+'):',tiendaStats.error);}
      if(tiendaStats.files)break;
@@ -3288,6 +3288,7 @@ async function loadDropboxCatalog(force=false) {
      for(const item of tiendaByYear.get(year))if(!seen.has(String(item.id))){yearItems.push(item);seen.add(String(item.id));}
      await dbxCachePut(media,year,yearItems).catch(e=>console.warn('No se pudo guardar tienda en caché:',e));
     }
+    yearItems=yearItems.filter(it=>!/^\/vipremixestools\.com\/tienda\//i.test(String(it&&it.path||'')));
     // Publica una sola vez desde la caché local ya existente; no vuelve a escanear Dropbox.
     await sharedDropboxPublish(media,year,yearItems,headers).catch(e=>{console.warn('No se pudo publicar '+media+' '+year+':',e);showToast('No se pudo publicar '+(media==='video'?'Video':'Audio')+' '+year+': '+e.message);});
     const yearTracks=toTracks(yearItems);
@@ -3304,7 +3305,7 @@ async function loadDropboxCatalog(force=false) {
    if(status)status.innerHTML=missingDropboxYears.length?'Catálogo parcial: Dropbox no devolvió las carpetas '+missingDropboxYears.join(', ')+'. No se borraron sus datos compartidos. Revisa la estructura de carpetas en Dropbox.':(tracks.length?'<span style="color:#22c55e;font-weight:700">➜</span> Catálogo listo':'Dropbox conectado; no se encontraron archivos en '+root+'.');
    if(status&&isAdmin&&media==='audio'){
     const tn=tiendaStats.files?' · TIENDA: '+tiendaStats.files.toLocaleString('es-DO')+' archivos en '+tiendaStats.folders+' carpetas'+(tiendaStats.skippedYear?' ('+tiendaStats.skippedYear+' sin año válido)':''):' · <span style="color:#dc2626;font-weight:700">TIENDA: 0 archivos leídos</span>'+(tiendaStats.error?' ('+escapeHtml(tiendaStats.error)+')':'');
-    status.innerHTML+=tn;
+    /* TIENDA descartada: sin mensaje */
    }
    return tracks;
   }catch(e){console.error('loadDropboxCatalog:',e);if(status && isAdmin)status.textContent='No se pudo conectar con Dropbox ('+media+'): '+e.message;throw e;}
@@ -6090,7 +6091,7 @@ function updGroups(year) {
         updTrackList().forEach(t => {
             // Updates Audio lee los archivos de /audio y de /tienda (Año / Mes / Update); nunca mezcla /video.
             const sourcePath=String(t.path||'').replace(/^dropbox:/i,'').toLowerCase();
-            if ((sourcePath.startsWith('/vipremixestools.com/AUDIO/') || sourcePath.startsWith('/vipremixestools.com/tienda/')) && updModeTrack(t) && Number(t.updYear) === Number(year) && t.updMonth >= 1 && t.updMonth <= 12) {
+            if (sourcePath.startsWith('/vipremixestools.com/audio/') && updModeTrack(t) && Number(t.updYear) === Number(year) && t.updMonth >= 1 && t.updMonth <= 12) {
                 if (!g[t.updMonth]) g[t.updMonth] = {};
                 const un = t.updName || 'Archivos sueltos del mes';
                 if (!g[t.updMonth][un]) g[t.updMonth][un] = [];
