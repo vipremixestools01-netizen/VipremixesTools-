@@ -3243,7 +3243,20 @@ async function loadDropboxCatalog(force=false) {
      if(status)status.textContent='Cargando catálogo';
      while(folderIndex<queue.length){
       const folder=queue[folderIndex];
-      const page=await listFolderPage(folder,cursor);
+      let page;
+      try{page=await listFolderPage(folder,cursor);}
+      catch(err){
+       // Si moviste o borraste una carpeta en Dropbox, ya no existe: se omite y se quitan sus canciones viejas.
+       if(/not_found/i.test(String(err&&err.message||''))){
+        console.warn('Carpeta omitida porque ya no existe en Dropbox:',folder);
+        const gone=String(folder).toLowerCase()+'/';
+        yearItems=yearItems.filter(it=>!String(it&&it.path||'').toLowerCase().startsWith(gone));
+        folderIndex++;cursor='';
+        await dbxProgressPut(media,year,{queue,folderIndex,cursor:'',items:yearItems}).catch(()=>{});
+        continue;
+       }
+       throw err;
+      }
       yearItems.push(...(Array.isArray(page.items)?page.items:[]));
       if(Array.isArray(page.folders))for(const path of page.folders)if(path.toLowerCase().startsWith(yearRoot.toLowerCase()+'/')&&!queue.includes(path))queue.push(path);
       cursor=page.has_more&&page.cursor?page.cursor:'';
