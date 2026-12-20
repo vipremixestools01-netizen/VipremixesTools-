@@ -115,11 +115,10 @@ function normalizeFile(file, media) {
   const month = folderParts.map(monthFromFolder).find(Boolean) || 0;
   const isUpdateFolder = folderParts.some(part => /^(?:update|updates|actualizacion|actualización)\b/i.test(String(part).trim()));
   const genre = folderParts.find(part => !monthFromFolder(part) && !/^(?:update|updates|actualizacion|actualización)\b/i.test(String(part).trim())) || (media === 'video' ? 'Video' : 'Audio');
-  const uploadDate = santoDomingoDate(file.server_modified);
   return {
     id: file.id, path: file.path_lower || file.path_display, name,
     label: name.replace(/\.[^.]+$/, ''), ext, size: file.size || 0,
-    modified: file.server_modified || '', added: isUpdateFolder ? uploadDate : '', genre, year: String(year), month,
+    modified: file.server_modified || '', added: '', is_update: isUpdateFolder, genre, year: String(year), month,
     video: media === 'video'
   };
 }
@@ -266,9 +265,10 @@ async function incrementalSyncMedia(media, token, store) {
           continue;
         }
         const old = byId.get(normalized.id);
-        // Archivo nuevo en el catalogo: se marca con la fecha de hoy (hora de Santo Domingo).
-        if (!old && !byPath.has(String(normalized.path).toLowerCase())) normalized.added = santoDomingoDate(new Date());
-        if (old && old.added && !normalized.added) normalized.added = old.added;
+        // Los cambios detectados en carpetas Update reciben la fecha actual de Santo Domingo.
+        // No se usa server_modified de Dropbox como fecha visible del catálogo.
+        if (normalized.is_update) normalized.added = santoDomingoDate(new Date());
+        else if (old && old.added) normalized.added = old.added;
         if (old && old.path && old.path.toLowerCase() !== String(normalized.path).toLowerCase()) {
           byPath.delete(old.path.toLowerCase());
         }
