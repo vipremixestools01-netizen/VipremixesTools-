@@ -2,7 +2,8 @@
 // First run builds the complete catalog and stores a Dropbox cursor.
 // Later runs consume only changes since that cursor (including deletions).
 
-const YEARS = Array.from({ length: 16 }, (_, i) => 2012 + i);
+const MAX_YEAR = Math.max(2027, new Date().getFullYear() + 1);
+const YEARS = Array.from({ length: MAX_YEAR - 2012 + 1 }, (_, i) => 2012 + i);
 const CATALOG_CHUNK_SIZE = 4000;
 const ROOTS = {
   audio: '/vipremixestools.com/AUDIO',
