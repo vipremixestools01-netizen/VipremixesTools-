@@ -3276,7 +3276,7 @@ async function loadDropboxCatalog(force=false) {
        const old=prevById?prevById.get(String(it.id)):null;
        if(old&&old.added){it.added=old.added;continue;}
        const up=/^\d{4}-\d{2}-\d{2}$/.test(String(it.modified_date||''))?it.modified_date:'';
-       if(prevById&&!old)it.added=up||today;
+       if(prevById&&!old)it.added=today;
        else if(up&&up>=recentLimit&&year>=nd.getFullYear())it.added=up;
       }}
      // El año solo pasa a caché definitiva cuando todas sus carpetas terminaron.
