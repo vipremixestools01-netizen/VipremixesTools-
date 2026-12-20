@@ -5,6 +5,7 @@
 const MAX_YEAR = Math.max(2027, new Date().getFullYear() + 1);
 const YEARS = Array.from({ length: MAX_YEAR - 2012 + 1 }, (_, i) => 2012 + i);
 const CATALOG_CHUNK_SIZE = 4000;
+const CLASSIFICATION_VERSION = 2;
 const ROOTS = {
   audio: '/vipremixestools.com/AUDIO',
   video: '/vipremixestools.com/VIDEO',
@@ -173,6 +174,7 @@ async function fullSyncMedia(media, token, store) {
     console.log('[dropbox-catalog-sync-background] Year saved:', JSON.stringify({ media, year, count: list.length }));
   }
   await store.setJSON(media + ':lastFull', { at: new Date().toISOString() });
+  await store.setJSON(media + ':classificationVersion', { version: CLASSIFICATION_VERSION });
   await store.setJSON(media + ':ready', {
     ready: true, updatedAt: new Date().toISOString(), totalFiles: files.length
   });
@@ -189,6 +191,11 @@ function yearFromPath(path) {
 }
 
 async function incrementalSyncMedia(media, token, store) {
+  const classification = await store.get(media + ':classificationVersion', { type: 'json', consistency: 'strong' });
+  if (!classification || Number(classification.version) !== CLASSIFICATION_VERSION) {
+    console.log('[dropbox-catalog-sync-background] Catalog classification changed; rebuilding:', media);
+    return fullSyncMedia(media, token, store);
+  }
   const cursor = await store.get(media + ':cursor');
   const lastFull = await store.get(media + ':lastFull', { type: 'json', consistency: 'strong' });
   const fullAge = lastFull && lastFull.at ? Date.now() - Date.parse(lastFull.at) : Infinity;
