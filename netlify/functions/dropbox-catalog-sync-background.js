@@ -270,6 +270,9 @@ async function incrementalSyncMedia(media, token, store) {
           continue;
         }
         const old = byId.get(normalized.id);
+        // Archivo nuevo en el catalogo: se marca con la fecha de hoy (hora de Santo Domingo).
+        if (!old && !byPath.has(String(normalized.path).toLowerCase())) normalized.added = santoDomingoDate(new Date());
+        if (old && old.added && !normalized.added) normalized.added = old.added;
         if (old && old.path && old.path.toLowerCase() !== String(normalized.path).toLowerCase()) {
           byPath.delete(old.path.toLowerCase());
         }
