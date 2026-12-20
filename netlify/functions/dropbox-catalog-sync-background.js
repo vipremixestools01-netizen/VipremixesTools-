@@ -167,8 +167,17 @@ async function fullSyncMedia(media, token, store) {
   for (const year of YEARS) {
     const list = byYear.get(year);
     const previous = await readYear(store, media, year).catch(() => []);
-    const prevAdded = new Map(previous.filter(x => x && x.id && x.added).map(x => [x.id, x.added]));
-    for (const item of list) if (!item.added && prevAdded.has(item.id)) item.added = prevAdded.get(item.id);
+    const previousById = new Map(previous.filter(x => x && x.id).map(x => [x.id, x]));
+    for (const item of list) {
+      const old = previousById.get(item.id);
+      if (old && old.added) {
+        item.added = old.added;
+      } else if (!old && item.is_update) {
+        // A file first discovered during a full rebuild is a newly indexed Update item.
+        // Use today's Santo Domingo date, never Dropbox server_modified, for its visible date.
+        item.added = santoDomingoDate(new Date());
+      }
+    }
     // TIENDA ya no se usa: lo que no venga de AUDIO/VIDEO se descarta.
     await writeYear(store, media, year, list);
     console.log('[dropbox-catalog-sync-background] Year saved:', JSON.stringify({ media, year, count: list.length }));
