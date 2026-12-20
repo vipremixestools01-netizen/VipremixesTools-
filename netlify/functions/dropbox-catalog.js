@@ -117,7 +117,7 @@ exports.handler = async event => {
         ? (folderParts.find(p => knownGenres.test(String(p).trim())) || 'Tienda')
         : (folderParts.find(p => !monthFromFolder(p)) || (media === 'video' ? 'Video' : 'Audio'));
       return { id: x.id, path: x.path_lower, name: x.name, label: x.name.replace(/\.[^.]+$/, ''), ext, size: x.size || 0, modified: modified, added: inStore ? modifiedDate : '', modified_date: modifiedDate, genre: genrePart || 'Dropbox', year, month, video: VIDEO.has(ext) };
-    }).filter(x => x.ext && Number(x.year) >= 2012 && Number(x.year) <= 2027 && (media === 'video' ? VIDEO.has(x.ext) : ['mp3','wav','m4a','aac','flac','ogg'].includes(x.ext)));
+    }).filter(x => x.ext && Number(x.year) >= 2012 && Number(x.year) <= Math.max(2027, new Date().getFullYear() + 1) && (media === 'video' ? VIDEO.has(x.ext) : ['mp3','wav','m4a','aac','flac','ogg'].includes(x.ext)));
     return reply(200, { media, root, total: items.length, items, folders: folderPaths, has_more: !!result.has_more, cursor: result.has_more ? result.cursor : null });
   } catch (e) {
     console.error('[dropbox-catalog]', e.message, e.dropboxStatus || '');
