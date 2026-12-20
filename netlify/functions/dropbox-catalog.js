@@ -44,8 +44,8 @@ async function dbx(path, token, body) {
 }
 const extOf = name => (String(name).split('.').pop() || '').toLowerCase();
 const VIDEO = new Set(['mp4','mov','m4v','webm','avi','mkv','mpeg','mpg','m2v','3gp','ts','mts','m2ts','vob','wmv','flv','ogv']);
-const AUDIO_ROOT = '/vipremixestools.com/audio';
-const VIDEO_ROOT = '/vipremixestools.com/video';
+const AUDIO_ROOT = '/vipremixestools.com/AUDIO';
+const VIDEO_ROOT = '/vipremixestools.com/VIDEO';
 const STORE_ROOT = '/vipremixestools.com/tienda';
 exports.handler = async event => {
   if (!['GET','POST'].includes(event.httpMethod)) return reply(405, { error: 'Método no permitido.' });
