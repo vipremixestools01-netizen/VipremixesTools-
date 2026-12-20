@@ -10,6 +10,7 @@ function safeEqualHex(a, b) {
 
 exports.handler = async event => {
   const method = String(event.httpMethod || '').toUpperCase();
+  console.log('[dropbox-catalog-sync-webhook] Received request:', method);
 
   // Dropbox verifies the callback URL with a GET challenge.
   if (method === 'GET') {
@@ -39,7 +40,9 @@ exports.handler = async event => {
       (event.headers && (event.headers['x-dropbox-signature'] || event.headers['X-Dropbox-Signature'])) || ''
     ).trim();
     const expected = crypto.createHmac('sha256', appSecret).update(rawBody, 'utf8').digest('hex');
+    console.log('[dropbox-catalog-sync-webhook] POST received; validating Dropbox signature.');
     if (!safeEqualHex(supplied, expected)) {
+      console.error('[dropbox-catalog-sync-webhook] Invalid Dropbox signature.');
       return { statusCode: 401, body: 'Invalid signature' };
     }
 
@@ -47,11 +50,14 @@ exports.handler = async event => {
     // saved Dropbox cursor; it performs a full baseline only when no cursor exists.
     let base = process.env.URL || process.env.DEPLOY_PRIME_URL || 'https://vipremixestools.com';
     while (base.endsWith('/')) base = base.slice(0, -1);
-    const response = await fetch(base + '/.netlify/functions/dropbox-catalog-sync-background', {
+    const target = base + '/.netlify/functions/dropbox-catalog-sync-background';
+    console.log('[dropbox-catalog-sync-webhook] Starting background catalog sync:', target);
+    const response = await fetch(target, {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + refreshToken }
     });
 
+    console.log('[dropbox-catalog-sync-webhook] Background start response:', response.status);
     if (response.status !== 202 && !response.ok) {
       const detail = await response.text().catch(() => '');
       console.error('[dropbox-catalog-sync-webhook] Background start failed:', response.status, detail.slice(0, 180));
