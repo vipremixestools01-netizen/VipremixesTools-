@@ -3,6 +3,7 @@
 const SUPABASE_URL = 'https://' + 'hcyuwwwwwdqzxjrfqcyf' + '.supabase' + '.co';
 const SUPABASE_KEY = 'sb_publishable_' + 'Y7FUvF1VdDsdbXPQpalQcA_djd2cIpU';
 const CHUNK_SIZE = 4000;
+const maxYear = () => Math.max(2027, new Date().getFullYear() + 1);
 const reply = (statusCode, body) => ({
   statusCode,
   headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=30, stale-while-revalidate=300' },
@@ -49,7 +50,7 @@ exports.handler = async event => {
       const store = await catalogStore(event);
       if (String(q.action || '').toLowerCase() === 'years') {
         const years = [];
-        for (let y = 2027; y >= 2012; y--) {
+        for (let y = maxYear(); y >= 2012; y--) {
           const meta = await store.get(media + ':' + y + ':meta', { type: 'json', consistency: 'eventual' });
           const legacy = meta ? null : await store.get(media + ':' + y, { type: 'json', consistency: 'eventual' });
           const count = Math.max(0, Number(meta && meta.count) || (legacy && Array.isArray(legacy.items) ? legacy.items.length : 0));
@@ -59,7 +60,7 @@ exports.handler = async event => {
         return reply(200, { media, years, ready: !!(readyData && readyData.ready) });
       }
       const year = Number(q.year);
-      if (!Number.isInteger(year) || year < 2012 || year > 2027) return reply(400, { error: 'Año inválido.' });
+      if (!Number.isInteger(year) || year < 2012 || year > maxYear()) return reply(400, { error: 'Año inválido.' });
       // No bloquees años ya publicados si la sincronización global aún no terminó.
       // Así los usuarios pueden ver el catálogo disponible mientras se completan otros años.
       const ready = await store.get(media + ':ready', { type: 'json', consistency: 'eventual' });
@@ -96,7 +97,7 @@ exports.handler = async event => {
       const store = await catalogStore(event);
       if (body.action === 'publish-chunk') {
         const year = Number(body.year), uploadId = String(body.uploadId || ''), index = Number(body.index), items = body.items;
-        if (!Number.isInteger(year) || year < 2012 || year > 2027 || !/^[a-zA-Z0-9_-]{8,80}$/.test(uploadId) || !Number.isInteger(index) || index < 0 || !Array.isArray(items) || items.length > 2000) return reply(400, { error: 'Bloque de publicación inválido.' });
+        if (!Number.isInteger(year) || year < 2012 || year > maxYear() || !/^[a-zA-Z0-9_-]{8,80}$/.test(uploadId) || !Number.isInteger(index) || index < 0 || !Array.isArray(items) || items.length > 2000) return reply(400, { error: 'Bloque de publicación inválido.' });
         const roots = media === 'audio' ? ['/vipremixestools.com/audio/' + year + '/', '/vipremixestools.com/tienda/'] : ['/vipremixestools.com/video/' + year + '/'];
         for (const item of items) if (!item || typeof item.path !== 'string' || !roots.some(root => item.path.toLowerCase().startsWith(root.toLowerCase()))) return reply(400, { error: 'Ruta fuera de las carpetas autorizadas.' });
         await store.setJSON(media + ':' + year + ':stage:' + uploadId + ':' + index, { items });
@@ -104,7 +105,7 @@ exports.handler = async event => {
       }
       if (body.action === 'publish-finalize') {
         const year = Number(body.year), uploadId = String(body.uploadId || ''), count = Number(body.count), chunks = Number(body.chunks);
-        if (!Number.isInteger(year) || year < 2012 || year > 2027 || !/^[a-zA-Z0-9_-]{8,80}$/.test(uploadId) || !Number.isInteger(count) || count < 0 || !Number.isInteger(chunks) || chunks < 0 || chunks > 300) return reply(400, { error: 'Finalización inválida.' });
+        if (!Number.isInteger(year) || year < 2012 || year > maxYear() || !/^[a-zA-Z0-9_-]{8,80}$/.test(uploadId) || !Number.isInteger(count) || count < 0 || !Number.isInteger(chunks) || chunks < 0 || chunks > 300) return reply(400, { error: 'Finalización inválida.' });
         const staged = await Promise.all(Array.from({ length: chunks }, (_, i) => getJsonWithRetry(store, media + ':' + year + ':stage:' + uploadId + ':' + i)));
         if (staged.some(x => !x || !Array.isArray(x.items)) || staged.reduce((n, x) => n + x.items.length, 0) !== count) return reply(409, { error: 'Faltan bloques; no se publicó el año.' });
         const updatedAt = new Date().toISOString(), canonicalChunks = Math.ceil(count / CHUNK_SIZE);
@@ -122,7 +123,7 @@ exports.handler = async event => {
       }
       const year = Number(body.year);
       const items = body.items;
-      if (!Number.isInteger(year) || year < 2012 || year > 2027) return reply(400, { error: 'Año inválido.' });
+      if (!Number.isInteger(year) || year < 2012 || year > maxYear()) return reply(400, { error: 'Año inválido.' });
       if (!Array.isArray(items) || items.length > 100000) return reply(400, { error: 'Contenido de catálogo inválido.' });
       const roots = media === 'audio' ? ['/vipremixestools.com/audio/' + year + '/', '/vipremixestools.com/tienda/'] : ['/vipremixestools.com/video/' + year + '/' ];
       for (const item of items) {
