@@ -3155,8 +3155,9 @@ async function loadDropboxCatalog(force=false) {
    const listFolderPage=async(folder,cursor='')=>{
     const params=cursor?'media='+media+'&cursor='+encodeURIComponent(cursor):'media='+media+'&path='+encodeURIComponent(folder);
     const response=await fetch('/.netlify/functions/dropbox-catalog?action=list&'+params,{headers,cache:'no-store'});
-    const data=await response.json().catch(()=>{});
-    if(!response.ok)throw new Error(data.error||('Dropbox respondió '+response.status));
+    const data=await response.json().catch(()=>null);
+    if(!response.ok)throw new Error(data?.error||('Dropbox respondió '+response.status));
+    if(!data||typeof data!=='object')throw new Error('Netlify respondió sin JSON válido al consultar Dropbox (HTTP '+response.status+').');
     return data;
    };
    // Primero consulta la caché local de todos los años. Si está completa, no llama a Dropbox.
