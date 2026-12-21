@@ -37,17 +37,16 @@ footer{border-top:1px solid rgba(255,255,255,.07);padding:22px;text-align:center
 <article class="card"><div class="emoji">💻</div><h2>macOS · Intel</h2><p>Instalador para computadoras Mac con procesador Intel.</p><div class="actions" id="intel"><a class="btn disabled">Buscando instalador…</a></div></article>
 </section>
 </main>
-<footer><a href="https://github.com/vipremixestools01-netizen/vipremixestools-dj-app/releases">Ver versiones oficiales en GitHub</a><span id="note"> · Consultando instaladores…</span></footer>
 <script>
 const API='https://api.github.com/repos/vipremixestools01-netizen/vipremixestools-dj-app/releases';
 function link(a,label){return '<a class="btn" href="'+a.browser_download_url+'">'+label+'</a>'}
 function missing(label){return '<a class="btn disabled">'+label+'</a>'}
-(async()=>{const note=document.getElementById('note');try{const r=await fetch(API);if(!r.ok)throw Error('GitHub');const releases=await r.json();const rel=releases.find(x=>!x.draft&&!x.prerelease);if(!rel)throw Error('Sin release');const assets=rel.assets||[];
+(async()=>{const note=null;try{const r=await fetch(API);if(!r.ok)throw Error('GitHub');const releases=await r.json();const rel=releases.find(x=>!x.draft&&!x.prerelease);if(!rel)throw Error('Sin release');const assets=rel.assets||[];
 const win=assets.find(a=>/\.exe$/i.test(a.name));const arm=assets.find(a=>/apple.?silicon|arm64|aarch64/i.test(a.name));const intel=assets.find(a=>/mac.*intel|intel.*mac|x64|x86_64/i.test(a.name)&&/\.dmg$|\.pkg$/i.test(a.name));
 document.getElementById('win').innerHTML=win?link(win,'DESCARGAR PARA WINDOWS'):missing('Windows no publicado');
 document.getElementById('arm').innerHTML=arm?link(arm,'DESCARGAR PARA APPLE SILICON'):missing('Apple Silicon no publicado');
 document.getElementById('intel').innerHTML=intel?link(intel,'DESCARGAR PARA MAC INTEL'):missing('Mac Intel no publicado');
-note.textContent=' · Versión publicada: '+rel.tag_name;
-}catch(e){['win','arm','intel'].forEach(id=>document.getElementById(id).innerHTML='<a class="btn" href="https://github.com/vipremixestools01-netizen/vipremixestools-dj-app/releases">VER DESCARGAS EN GITHUB</a>');note.textContent=' · No se pudo consultar GitHub; usa el enlace de versiones oficiales.'}})();
+
+}catch(e){['win','arm','intel'].forEach(id=>document.getElementById(id).innerHTML='<a class="btn" href="https://github.com/vipremixestools01-netizen/vipremixestools-dj-app/releases">VER DESCARGAS EN GITHUB</a>');}})();
 </script>
 </body></html>
