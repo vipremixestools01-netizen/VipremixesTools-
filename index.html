@@ -667,7 +667,7 @@
                 </div>
                 <div class="relative shrink-0" id="typeFilterWrap"><button type="button" onclick="toggleNavFilter('typeFilterMenu',event)" class="nav-filter-trigger" aria-haspopup="true">Tipo de remix <i class="fa-solid fa-chevron-down"></i></button><div id="typeFilterMenu" class="nav-filter-menu hidden"></div><select id="typeSelectFilter" class="sr-only" onchange="filterByType(this.value)" aria-label="Tipo de remix"><option value="ALL">Tipo de remix</option></select></div>
                 <div class="relative shrink-0" id="ratingFilterWrap"><button type="button" onclick="toggleNavFilter('ratingFilterMenu',event)" class="nav-filter-trigger" aria-haspopup="true">Clean / Dirty <i class="fa-solid fa-chevron-down"></i></button><div id="ratingFilterMenu" class="nav-filter-menu hidden"></div><select id="ratingSelectFilter" class="sr-only" onchange="filterByRating(this.value)" aria-label="Clean / Dirty"><option value="ALL">Clean / Dirty</option><option value="Clean">Clean</option><option value="Dirty">Dirty</option></select></div>
-                <a href="#" onclick="event.preventDefault();filterTop50()" class="hover:text-brand-crimson transition flex items-center gap-2 shrink-0"><i class="fa-solid fa-fire text-base text-blue-600"></i> TENDENCIA</a>
+
                 <a href="#" onclick="event.preventDefault();showUpdatesView()" id="updatesNavLink" class="hover:text-brand-crimson transition flex items-center gap-2 shrink-0"><i class="fa-solid fa-folder-open text-base text-blue-600"></i> Updates Audio</a>
                 <a href="#" onclick="event.preventDefault();showPlansView()" class="hover:text-brand-crimson transition shrink-0">Membresías</a>
                 <a href="#" onclick="event.preventDefault();joinWhatsAppGroup()" data-wa-group style="display:none" class="text-[#128C7E] hover:text-[#25D366] transition flex items-center gap-1.5"><i class="fa-brands fa-whatsapp text-base"></i> Grupo VIP</a>
@@ -683,7 +683,7 @@
     <nav class="lg:hidden flex items-center justify-around bg-white border-b border-brand-border text-xs font-semibold text-slate-700 py-2.5">
         <a href="#" onclick="event.preventDefault();resetFilters()">Catálogo</a>
         <a href="#" onclick="event.preventDefault();toggleGenreNav(event)">Géneros</a>
-        <a href="#" onclick="event.preventDefault();filterTop50()">TENDENCIA</a>
+
         <a href="#" onclick="event.preventDefault();showUpdatesView()">Updates Audio</a>
         <a href="#" onclick="event.preventDefault();showPlansView()">Membresías</a>
         <a href="https://vipremixestools.com/downloads.html?utm_source=chatgpt.com" target="_blank" rel="noopener noreferrer" class="text-brand-crimson font-bold whitespace-nowrap"><i class="fa-solid fa-download"></i> Apps</a>
@@ -1429,8 +1429,7 @@
         let isPlaying = false;
         let currentPlayingId = null;
         let newOnly = false;
-        let topOnly = false;
-        let audioPlayer = new Audio();
+let audioPlayer = new Audio();
         audioPlayer.preload = 'metadata';
         
         let currentUser = null;
@@ -1548,7 +1547,7 @@
             const menu = document.getElementById('genreNavMenu'); if (!menu) return;
             const video = currentMode === 'video';
             const pool = catalogSourceTracks().filter(t => video ? isVideoTrack(t) : !isVideoTrack(t));
-            const isAll = !topOnly && !newOnly && currentGenreFilter === 'ALL' && currentPortalFilter === 'ALL';
+            const isAll = !newOnly && currentGenreFilter === 'ALL' && currentPortalFilter === 'ALL';
             let html = `<button type="button" class="${isAll ? 'active' : ''}" onclick="closeGenreNav();showFullCatalog()"><span>${video ? 'Todos los videos' : 'Todo el Catálogo'}</span><small>${pool.length}</small></button>`;
             genresList.forEach(g => {
                 const n = pool.filter(t => genreMatchesTrack(t, g)).length;
@@ -2022,7 +2021,7 @@ function filterByDj(name) {
             });
 
             if (newOnly) filtered = [...filtered].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30);
-            if (topOnly) filtered = filtered.filter(isTopEligible).sort((a, b) => topScore(b) - topScore(a));
+            
             if (keySortDir) {
                 const dir = keySortDir === 'asc' ? 1 : -1;
                 // Las canciones sin key siempre quedan al final
@@ -2036,7 +2035,7 @@ function filterByDj(name) {
             }
 
             // Si cambió algún filtro/búsqueda/modo, vuelve a la página 1; si solo cambió el play o un favorito, se queda.
-            const sig = [currentPortalFilter, currentGenreFilter, currentMonthFilter, currentRatingFilter, currentTypeFilter, searchQuery, currentMode, newOnly, topOnly, keySortDir].join('|');
+            const sig = [currentPortalFilter, currentGenreFilter, currentMonthFilter, currentRatingFilter, currentTypeFilter, searchQuery, currentMode, newOnly, keySortDir].join('|');
             if (sig !== tableSig) { tableSig = sig; tablePage = 1; }
             const pages = Math.max(1, Math.ceil(filtered.length / TABLE_PAGE_SIZE));
             if (tablePage > pages) tablePage = pages;
@@ -2048,7 +2047,7 @@ function filterByDj(name) {
                     <tr>
                         <td colspan="9" class="py-12 text-center text-slate-400">
                             <i class="fa-solid fa-music text-3xl mb-3 opacity-30"></i>
-                            <p class="text-sm font-semibold">${topOnly ? (youtubeTrendError ? 'No se pudo cargar TENDENCIA desde YouTube. Intenta nuevamente en unos momentos.' : (youtubeTrendBusy ? 'Buscando canciones populares en YouTube y comparando con tus remixes…' : 'Todavía no se encontraron coincidencias entre YouTube y tu catálogo.')) : 'No hay remixes subidos con este filtro.'}</p>
+                            <p class="text-sm font-semibold">No hay remixes subidos con este filtro.</p>
                             <p class="text-xs text-slate-500 mt-1">El administrador puede subir lotes de audio desde el botón superior.</p>
                         </td>
                     </tr>
@@ -2083,8 +2082,7 @@ function filterByDj(name) {
                             </button>
                         </td>
                         <td class="py-3 pl-5 pr-5 min-w-0">
-                            <div class="catalog-song-title" title="${escapeHtml(track.title)}">${topOnly ? `<span class="inline-block bg-brand-crimson text-white text-[10px] font-extrabold rounded-md px-1.5 py-0.5 mr-1.5 align-middle">#${topPos + 1 + (tablePage - 1) * TABLE_PAGE_SIZE}</span>` : ''}${escapeHtml(track.title)}</div>
-                            ${isTopEligible(track) ? '<div class="mt-1 text-[10px] font-bold tracking-wide text-brand-crimson"><i class="fa-solid fa-fire mr-1"></i>TENDENCIA</div>' : ''}
+                            <div class="catalog-song-title" title="${escapeHtml(track.title)}">${''}${escapeHtml(track.title)}</div>
                             <div class="catalog-mobile-meta md:hidden">${fmtShortDate(track.date)}${track.genre ? ' · ' + escapeHtml(track.genre) : ''}${trackTypes(track).length ? ' · ' + escapeHtml(trackTypes(track).join(', ')) : ''}</div>
                         </td>
                         <td class="py-3 px-2 text-center hidden md:table-cell">${versionCell}</td>
@@ -2124,7 +2122,6 @@ function filterByDj(name) {
                 for(let i=start;i<end;i++){
                     const t=sourceTracks[i];
                     if((currentMode==='video'?isVideoTrack(t):!isVideoTrack(t))&&
-                       (!topOnly||isTopEligible(t))&&
                        (currentGenreFilter==='ALL'||genreMatchesTrack(t,currentGenreFilter))&&
                        monthFilterMatches(t,currentMonthFilter)&&
                        (currentRatingFilter==='ALL'||parseTrackInfo(t).rating===currentRatingFilter)&&
@@ -2135,7 +2132,7 @@ function filterByDj(name) {
                 if(token!==dropboxRenderToken)return;
             }
             const orden=new Map(rows.map(t=>[t,String(trackYear(t)||'0000')+String(trackMonth(t)||'00').padStart(2,'0')]));
-            if(topOnly) rows.sort((a,b)=>topScore(b)-topScore(a));
+            
             else rows.sort((a,b)=>orden.get(b).localeCompare(orden.get(a))||String(b.date||'').localeCompare(String(a.date||'')));
             if(keySortDir){const dir=keySortDir==='asc'?1:-1;rows.sort((a,b)=>{const ra=camelotRank(a),rb=camelotRank(b);if(ra===null&&rb===null)return 0;if(ra===null)return 1;if(rb===null)return -1;return (ra-rb)*dir;});}
             if(token!==dropboxRenderToken)return;
@@ -2145,7 +2142,7 @@ function filterByDj(name) {
             const pageRows=rows.slice((tablePage-1)*TABLE_PAGE_SIZE,tablePage*TABLE_PAGE_SIZE);
             const status=document.getElementById('dropboxCatalogStatus');if(status)status.classList.remove('hidden');
             if(!pageRows.length){
-                tbody.innerHTML='<tr><td colspan="9" class="py-12 text-center text-slate-400"><i class="fa-solid fa-fire text-3xl mb-3 opacity-40"></i><p class="text-sm font-semibold">'+(topOnly?(youtubeTrendBusy?'Buscando canciones populares en YouTube y comparando con tus remixes…':(youtubeTrendError?'No se pudo consultar YouTube: '+escapeHtml(youtubeTrendError):'Todavía no hay coincidencias entre YouTube y tu catálogo.')):'No hay canciones de Dropbox con este filtro.')+'</p></td></tr>';
+                tbody.innerHTML='<tr><td colspan="9" class="py-12 text-center text-slate-400"><i class="fa-solid fa-music text-3xl mb-3 opacity-30"></i><p class="text-sm font-semibold">No hay canciones de Dropbox con este filtro.</p></td></tr>';
                 return;
             }
             tbody.innerHTML=pageRows.map(t=>{
@@ -2153,7 +2150,7 @@ function filterByDj(name) {
                 const ratingPill=info.rating?'<span class="'+(info.rating==='Dirty'?'bg-red-50 text-red-600 border-red-100':'bg-emerald-50 text-emerald-600 border-emerald-100')+' border font-semibold px-2 py-0.5 rounded-full text-[10px] leading-none whitespace-nowrap">'+info.rating+'</span>':'<span class="text-slate-300">—</span>';
                 const typeCell=typeList.length?'<div class="flex flex-wrap items-center justify-center gap-1">'+typeList.map(x=>'<button type="button" data-type="'+escapeHtml(x)+'" onclick="filterByType(this.dataset.type)" title="Filtrar: '+escapeHtml(x)+'" class="bg-blue-50 text-brand-crimson hover:bg-blue-100 font-semibold px-2 py-0.5 rounded-full text-[10px] leading-tight whitespace-nowrap">'+escapeHtml(x)+'</button>').join('')+'</div>':'<span class="text-slate-300">—</span>';
                 const id=JSON.stringify(t.id).replace(/\"/g,'&quot;'),genre=escapeHtml(t.genre||'Dropbox'),date=t.updYear?(t.updMonth?MESES[t.updMonth-1]+' '+t.updYear:String(t.updYear)):'',dayDate=t.date?fmtShortDate(t.date):'';
-                return '<tr class="transition group hover:bg-slate-50"><td class="py-5 pl-6 pr-2 text-sm font-normal text-[#94a3b8] whitespace-nowrap hidden md:table-cell">'+(dayDate||escapeHtml(date))+'</td><td class="py-3 px-2 text-center"><button onclick="playDropboxTrack('+id+')" aria-label="Reproducir" class="w-9 h-9 rounded-full bg-brand-crimson inline-flex items-center justify-center"><i class="fa-solid fa-play text-xs"></i></button></td><td class="py-3 pl-5 pr-5 min-w-0"><div class="catalog-song-title" title="'+escapeHtml(t.title)+'">'+escapeHtml(t.title)+'</div>'+(isTopEligible(t)?'<div class="mt-1 text-[10px] font-bold tracking-wide text-brand-crimson"><i class="fa-solid fa-fire mr-1"></i>TENDENCIA</div>':'')+'<div class="catalog-mobile-meta md:hidden">'+(dayDate||escapeHtml(date))+' · '+genre+'</div></td><td class="py-3 px-2 text-center hidden md:table-cell">'+ratingPill+'</td><td class="py-3 px-3 text-sm text-slate-500 text-center hidden md:table-cell">'+(t.bpm?escapeHtml(t.bpm):'—')+'</td><td class="py-3 px-2 text-center hidden md:table-cell">'+keyPillHtml(t)+'</td><td class="py-3 px-2 text-center hidden lg:table-cell">'+typeCell+'</td><td class="py-3 px-2 text-center hidden md:table-cell"><span class="inline-block bg-blue-50 text-brand-crimson font-semibold px-3 py-1 rounded-full text-[12px]">'+genre+'</span></td><td class="py-3 px-3 pr-5"><div class="flex items-center justify-center"><button onclick="downloadDropboxTrack('+id+')" title="Descargar desde Dropbox" class="w-9 h-9 rounded-full text-slate-600 hover:text-brand-crimson"><i class="fa-solid '+(hasMembership()?'fa-download':'fa-lock')+' text-lg"></i></button></div></td></tr>';
+                return '<tr class="transition group hover:bg-slate-50"><td class="py-5 pl-6 pr-2 text-sm font-normal text-[#94a3b8] whitespace-nowrap hidden md:table-cell">'+(dayDate||escapeHtml(date))+'</td><td class="py-3 px-2 text-center"><button onclick="playDropboxTrack('+id+')" aria-label="Reproducir" class="w-9 h-9 rounded-full bg-brand-crimson inline-flex items-center justify-center"><i class="fa-solid fa-play text-xs"></i></button></td><td class="py-3 pl-5 pr-5 min-w-0"><div class="catalog-song-title" title="'+escapeHtml(t.title)+'">'+escapeHtml(t.title)+'</div>'+'<div class="catalog-mobile-meta md:hidden">'+(dayDate||escapeHtml(date))+' · '+genre+'</div></td><td class="py-3 px-2 text-center hidden md:table-cell">'+ratingPill+'</td><td class="py-3 px-3 text-sm text-slate-500 text-center hidden md:table-cell">'+(t.bpm?escapeHtml(t.bpm):'—')+'</td><td class="py-3 px-2 text-center hidden md:table-cell">'+keyPillHtml(t)+'</td><td class="py-3 px-2 text-center hidden lg:table-cell">'+typeCell+'</td><td class="py-3 px-2 text-center hidden md:table-cell"><span class="inline-block bg-blue-50 text-brand-crimson font-semibold px-3 py-1 rounded-full text-[12px]">'+genre+'</span></td><td class="py-3 px-3 pr-5"><div class="flex items-center justify-center"><button onclick="downloadDropboxTrack('+id+')" title="Descargar desde Dropbox" class="w-9 h-9 rounded-full text-slate-600 hover:text-brand-crimson"><i class="fa-solid '+(hasMembership()?'fa-download':'fa-lock')+' text-lg"></i></button></div></td></tr>';
             }).join('');
         }
         async function playDropboxTrack(id){
@@ -2254,18 +2251,12 @@ function filterByDj(name) {
         function renderGenresSidebar(container) {
             const video = currentMode === 'video';
             const vids = catalogSourceTracks().filter(t => video ? isVideoTrack(t) : !isVideoTrack(t));
-            const btn = (g, label, n, icon) => `<button onclick="${g === 'ALL' ? 'showFullCatalog()' : 'filterByGenreSidebar(' + JSON.stringify(g).replace(/"/g, '&quot;') + ')'}" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${(g === 'ALL' ? (!topOnly && currentGenreFilter === 'ALL') : currentGenreFilter === g) ? 'bg-brand-crimson text-white shadow-md' : 'text-slate-600 hover:bg-slate-100'}"><span class="truncate"><i class="fa-solid ${icon} mr-2"></i>${escapeHtml(label)}</span><span class="bg-black/30 px-2 py-0.5 rounded-full text-[10px] shrink-0">${n}</span></button>`;
-            let html = video ? '' : `<button onclick="filterTop50()" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${topOnly ? 'bg-brand-crimson text-white shadow-md' : 'text-brand-crimson bg-blue-50 hover:bg-blue-100'}"><span class="flex items-center gap-2"><i class="fa-solid fa-fire"></i><span>TENDENCIA</span></span><span class="bg-black/30 px-2 py-0.5 rounded-full text-[10px] shrink-0">${catalogSourceTracks().filter(isTopEligible).length}</span></button>`;
-            html += btn('ALL', video ? 'Todos los videos' : 'Todo el Catálogo', vids.length, video ? 'fa-film' : 'fa-globe');
-            // Con el Top activo, cada género muestra cuántas canciones del Top tiene; el catálogo siempre cuenta todo
-            const genrePool = (topOnly && !video) ? vids.filter(isTopEligible) : vids;
-            genresList.forEach(g => { html += btn(g, g, genrePool.filter(v => genreMatchesTrack(v, g)).length, video ? 'fa-circle-play' : 'fa-music'); });
+            const btn = (g, label, n, icon) => `<button onclick="${g === 'ALL' ? 'showFullCatalog()' : 'filterByGenreSidebar(' + JSON.stringify(g).replace(/"/g, '&quot;') + ')'}" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${(g === 'ALL' ? (currentGenreFilter === 'ALL') : currentGenreFilter === g) ? 'bg-brand-crimson text-white shadow-md' : 'text-slate-600 hover:bg-slate-100'}"><span class="truncate"><i class="fa-solid ${icon} mr-2"></i>${escapeHtml(label)}</span><span class="bg-black/30 px-2 py-0.5 rounded-full text-[10px] shrink-0">${n}</span></button>`;
+            let html = '';\nhtml += btn('ALL', video ? 'Todos los videos' : 'Todo el Catálogo', vids.length, video ? 'fa-film' : 'fa-globe');
+            genresList.forEach(g => { html += btn(g, g, vids.filter(v => genreMatchesTrack(v, g)).length, video ? 'fa-circle-play' : 'fa-music'); });
             container.innerHTML = html;
         }
-        // Botón «Todo el Catálogo»: sale del Top y muestra todas las canciones, sin género
         function showFullCatalog() {
-            // Todo el Catálogo es una vista independiente: desactiva Top y cualquier filtro anterior.
-            topOnly = false;
             newOnly = false;
             currentPortalFilter = 'ALL';
             currentGenreFilter = 'ALL';
@@ -2416,7 +2407,7 @@ function filterByDj(name) {
 
         function filterByPortal(portalName) {
             currentPortalFilter = portalName;
-            newOnly = false; topOnly = false;
+            newOnly = false;
             document.getElementById('mainViewContainer').classList.remove('hidden');
             document.getElementById('membershipsViewContainer').classList.add('hidden');
             document.getElementById('adminDashboardView').classList.add('hidden');
@@ -2431,7 +2422,6 @@ function filterByDj(name) {
             currentPortalFilter = 'ALL';
             if (currentMonthFilter !== 'COLECCION') currentMonthFilter = 'ALL';
             currentRatingFilter = 'ALL'; currentTypeFilter = 'ALL';
-            // topOnly se conserva si ya estaba activo
             newOnly = false;
             searchQuery = '';
             const search = document.getElementById('searchInput'); if (search) search.value = '';
@@ -2445,97 +2435,8 @@ function filterByDj(name) {
             safeRun('Tabla del catálogo', renderTracksTable);
         }
 
-        // ===== TENDENCIA: canciones de YouTube que también existen en Dropbox =====
-        let youtubeTrendIds = new Set();
-        let youtubeTrendBusy = null;
-        let youtubeTrendError = '';
-        function isTopEligible(t) { return !isVideoTrack(t) && youtubeTrendIds.has(String(t.id)); }
-        function topScore(t) { return Number(t._youtubeTrendViews || 0); }
-        async function refreshYoutubeTrends(tracks) {
-            if (currentMode === 'video') return [];
-            if (youtubeTrendBusy) return youtubeTrendBusy;
-            const list = (tracks || dropboxAudioRemixes).filter(t => t && !isVideoTrack(t) && Number(t.updYear) === 2026 && t.id && t.title && String(t.title).length > 2);
-            if (!list.length) return [];
-            youtubeTrendBusy = (async () => {
-                youtubeTrendError = '';
-                try {
-                    // Enviar el catálogo por paquetes para evitar HTTP 413 (payload demasiado grande).
-                    const trendItems = list.map(t => ({ id: String(t.id), title: String(t.title) }));
-                    const batchSize = 1500;
-                    const allMatches = [];
-                    for (let start = 0; start < trendItems.length; start += batchSize) {
-                        const batch = trendItems.slice(start, start + batchSize);
-                        const response = await fetch('/.netlify/functions/youtube-trends', {
-                            method: 'POST', headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ items: batch })
-                        });
-                        const responseText = await response.text();
-                        let data = {};
-                        try { data = responseText ? JSON.parse(responseText) : {}; } catch (_) {}
-                        if (!response.ok) {
-                            const detail = data.error || (responseText ? responseText.replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 220) : '');
-                            throw new Error('Error HTTP ' + response.status + ' en paquete ' + (Math.floor(start / batchSize) + 1) + (detail ? ': ' + detail : ': la función de YouTube no respondió correctamente.'));
-                        }
-                        if (!data || !Array.isArray(data.matches)) {
-                            throw new Error('La función de YouTube respondió con un formato no válido en el paquete ' + (Math.floor(start / batchSize) + 1) + '.');
-                        }
-                        allMatches.push(...data.matches);
-                    }
-                    const data = { matches: allMatches };
-                    youtubeTrendIds = new Set((data.matches || []).map(x => String(x.id)));
-                    const views = new Map((data.matches || []).map(x => [String(x.id), Number(x.views) || 0]));
-                    list.forEach(t => { t._youtubeTrendViews = views.get(String(t.id)) || 0; });
-                    try { localStorage.setItem('vip_youtube_trend_ids_3m', JSON.stringify({ at: Date.now(), ids: [...youtubeTrendIds], views: [...views] })); } catch (_) {}
-                    if (topOnly) { renderPortalsSidebar(); renderTracksTable(); }
-                    return data.matches || [];
-                } catch (e) { youtubeTrendError = e && e.message ? e.message : 'No se pudo conectar con YouTube.'; console.warn('TENDENCIA YouTube:', e); return []; }
-                finally { youtubeTrendBusy = null; }
-            })();
-            return youtubeTrendBusy;
-        }
-        function restoreYoutubeTrends() {
-            try {
-                const cached = JSON.parse(localStorage.getItem('vip_youtube_trend_ids_3m') || '{}');
-                if (cached.at && Date.now() - cached.at < 6 * 60 * 60 * 1000 && Array.isArray(cached.ids)) {
-                    youtubeTrendIds = new Set(cached.ids.map(String));
-                    const views = new Map(cached.views || []);
-                    dropboxAudioRemixes.forEach(t => { t._youtubeTrendViews = views.get(String(t.id)) || 0; });
-                }
-            } catch (_) {}
-        }
-        // Exponer el manejador explícitamente en window para que los onclick del menú
-        // funcionen también después de que otros módulos actualicen el catálogo.
-        window.filterTop50 = function () {
-            try {
-                topOnly = true; newOnly = false;
-                currentPortalFilter = "ALL"; currentMonthFilter = "ALL"; currentRatingFilter = "ALL"; currentTypeFilter = 'ALL';
-                const main = document.getElementById('mainViewContainer');
-                const memberships = document.getElementById('membershipsViewContainer');
-                const admin = document.getElementById('adminDashboardView');
-                const studio = document.getElementById('djStudioView');
-                const updates = document.getElementById('updatesView');
-                if (main) main.classList.remove('hidden');
-                if (memberships) memberships.classList.add('hidden');
-                if (admin) admin.classList.add('hidden');
-                if (studio) studio.classList.add('hidden');
-                if (updates) updates.classList.add('hidden');
-                const sel = document.getElementById('genreSelectFilter');
-                if (sel) sel.value = currentGenreFilter || "ALL";
-                safeRun('Barra de géneros TENDENCIA', renderPortalsSidebar);
-                safeRun('Tabla TENDENCIA', renderTracksTable);
-                const tracks = Array.isArray(dropboxAudioRemixes) ? dropboxAudioRemixes : [];
-                refreshYoutubeTrends(tracks).then(() => {
-                    safeRun('Barra de géneros TENDENCIA', renderPortalsSidebar);
-                    safeRun('Tabla TENDENCIA', renderTracksTable);
-                }).catch(error => console.error('[VIP] Error al abrir TENDENCIA:', error));
-            } catch (error) {
-                console.error('[VIP] No se pudo abrir TENDENCIA:', error);
-                alert('No se pudo abrir TENDENCIA. Revisa la consola del navegador.');
-            }
-        };
-
         function filterNewReleases() {
-            newOnly = true; topOnly = false;
+            newOnly = true;
             currentPortalFilter = "ALL";
             currentGenreFilter = "ALL";
             document.getElementById('genreSelectFilter').value = "ALL";
@@ -2638,7 +2539,7 @@ function filterByDj(name) {
             taActiveName = name; taActiveQuery = q;
             // Se reinician los filtros y se busca por el artista: el catálogo de abajo muestra solo sus canciones.
             currentPortalFilter = 'ALL'; currentMonthFilter = 'ALL'; currentRatingFilter = 'ALL'; currentTypeFilter = 'ALL';
-            newOnly = false; topOnly = false; currentGenreFilter = 'ALL';
+            newOnly = false; currentGenreFilter = 'ALL';
             const genreSelect = document.getElementById('genreSelectFilter'); if (genreSelect) genreSelect.value = 'ALL';
             const search = document.getElementById('searchInput'); if (search) search.value = name;
             searchQuery = q; tablePage = 1;
@@ -3215,7 +3116,7 @@ async function loadDropboxCatalog(force=false) {
     if(currentCatalogSource==='dropbox' && (currentMode==='video')===(media==='video')){
      renderMonthFilter();renderRatingFilter();renderTypeFilter();renderPortalsSidebar();renderTracksTable();updateSummaryCounts();
     }
-    if(media==='audio'){ restoreYoutubeTrends(); await refreshYoutubeTrends(target); }
+    
     if(status)status.innerHTML='<span style="color:#22c55e;font-weight:700">➜</span> Catálogo listo';
     return target;
    }
@@ -3381,7 +3282,7 @@ async function loadDropboxCatalog(force=false) {
     if(status)status.textContent='Cargando catálogo';
     }
    const tracks=media==='video'?dropboxVideoRemixes:dropboxAudioRemixes;
-   if(media==='audio'){ restoreYoutubeTrends(); await refreshYoutubeTrends(tracks); }
+   
    if(media==='video')dropboxVideoLoaded=!missingDropboxYears.length;else dropboxAudioLoaded=!missingDropboxYears.length;
    if(currentCatalogSource==='dropbox' && (currentMode==='video')===(media==='video')){
     renderMonthFilter();renderRatingFilter();renderTypeFilter();renderPortalsSidebar();renderTracksTable();updateSummaryCounts();
@@ -3406,7 +3307,7 @@ function applyCatalogSourcePermission(){
 }
 async function switchCatalogSource(source){
  if(!isAdmin && source!=='dropbox')source='dropbox';
- currentCatalogSource=source==='dropbox'?'dropbox':'supabase';const dbxStatus=document.getElementById('dropboxCatalogStatus');if(dbxStatus&&isAdmin&&currentCatalogSource==='dropbox'){dbxStatus.classList.remove('hidden');dbxStatus.textContent='Preparando conexión con Dropbox…';}else if(dbxStatus){dbxStatus.classList.add('hidden');}currentPortalFilter='ALL';currentGenreFilter='ALL';currentMonthFilter='ALL';currentRatingFilter='ALL';currentTypeFilter='ALL';searchQuery='';topOnly=false;newOnly=false;
+ currentCatalogSource=source==='dropbox'?'dropbox':'supabase';const dbxStatus=document.getElementById('dropboxCatalogStatus');if(dbxStatus&&isAdmin&&currentCatalogSource==='dropbox'){dbxStatus.classList.remove('hidden');dbxStatus.textContent='Preparando conexión con Dropbox…';}else if(dbxStatus){dbxStatus.classList.add('hidden');}currentPortalFilter='ALL';currentGenreFilter='ALL';currentMonthFilter='ALL';currentRatingFilter='ALL';currentTypeFilter='ALL';searchQuery='';newOnly=false;
  const q=document.getElementById('searchInput');if(q)q.value='';const s=document.getElementById('catalogSourceSelect');if(s)s.value=currentCatalogSource;applyCatalogSourcePermission();
  renderMonthFilter();renderRatingFilter();renderTypeFilter();renderPortalsSidebar();renderTracksTable();updateSummaryCounts();
  // La carga de Dropbox continúa en segundo plano; filtros y sesiones siguen disponibles.
@@ -5552,7 +5453,7 @@ function djPopPending(ignoreGenre){const gen=ignoreGenre?'':djPopGenre();return 
 function djPopRefreshSummary(){
  const el=document.getElementById('djPopSummary');if(!el||djPopRunning)return;
  djPopFillGenres();const gen=djPopGenre();
- const aud=djKeyPool().filter(t=>!isVideoTrack(t)&&djPopIsRecent(t)&&(!gen||t.genre===gen)),ok=aud.filter(t=>t.popStatus==='ok').length,no=aud.filter(t=>t.popStatus==='nomatch').length,top=aud.filter(isTopEligible).length;
+ const aud=djKeyPool().filter(t=>!isVideoTrack(t)&&djPopIsRecent(t)&&(!gen||t.genre===gen)),ok=aud.filter(t=>t.popStatus==='ok').length,no=aud.filter(t=>t.popStatus==='nomatch').length,;
  el.textContent=`${gen?'Género: '+gen+' · ':''}Canciones nuevas (2025+): ${aud.length} · En el Top: ${top} · Encontradas: ${ok} · Sin coincidencia: ${no} · Pendientes: ${djPopPending().length}.`;
 }
 // opts.all: vuelve a consultar todo · opts.auto: se llama al terminar una subida (solo temas recientes, sin avisos)
