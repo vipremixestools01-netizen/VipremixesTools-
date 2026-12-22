@@ -2048,7 +2048,7 @@ function filterByDj(name) {
                     <tr>
                         <td colspan="9" class="py-12 text-center text-slate-400">
                             <i class="fa-solid fa-music text-3xl mb-3 opacity-30"></i>
-                            <p class="text-sm font-semibold">${topOnly ? 'Aún no hay canciones de 2025 en adelante encontradas. Corre «Actualizar popularidad» en el panel DJ.' : 'No hay remixes subidos con este filtro.'}</p>
+                            <p class="text-sm font-semibold">${topOnly ? (youtubeTrendError ? 'No se pudo cargar TENDENCIA desde YouTube. Intenta nuevamente en unos momentos.' : (youtubeTrendBusy ? 'Buscando canciones populares en YouTube y comparando con tus remixes…' : 'Todavía no se encontraron coincidencias entre YouTube y tu catálogo.')) : 'No hay remixes subidos con este filtro.'}</p>
                             <p class="text-xs text-slate-500 mt-1">El administrador puede subir lotes de audio desde el botón superior.</p>
                         </td>
                     </tr>
@@ -2445,6 +2445,7 @@ function filterByDj(name) {
         // ===== TENDENCIA: canciones de YouTube que también existen en Dropbox =====
         let youtubeTrendIds = new Set();
         let youtubeTrendBusy = null;
+        let youtubeTrendError = '';
         function isTopEligible(t) { return !isVideoTrack(t) && youtubeTrendIds.has(String(t.id)); }
         function topScore(t) { return Number(t._youtubeTrendViews || 0); }
         async function refreshYoutubeTrends(tracks) {
@@ -2453,6 +2454,7 @@ function filterByDj(name) {
             const list = (tracks || dropboxAudioRemixes).filter(t => t && !isVideoTrack(t) && t.id && t.title && String(t.title).length > 2);
             if (!list.length) return [];
             youtubeTrendBusy = (async () => {
+                youtubeTrendError = '';
                 try {
                     const response = await fetch('/.netlify/functions/youtube-trends', {
                         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -2466,7 +2468,7 @@ function filterByDj(name) {
                     try { localStorage.setItem('vip_youtube_trend_ids', JSON.stringify({ at: Date.now(), ids: [...youtubeTrendIds], views: [...views] })); } catch (_) {}
                     if (topOnly) { renderPortalsSidebar(); renderTracksTable(); }
                     return data.matches || [];
-                } catch (e) { console.warn('TENDENCIA YouTube:', e); return []; }
+                } catch (e) { youtubeTrendError = e && e.message ? e.message : 'No se pudo conectar con YouTube.'; console.warn('TENDENCIA YouTube:', e); return []; }
                 finally { youtubeTrendBusy = null; }
             })();
             return youtubeTrendBusy;
@@ -2492,6 +2494,11 @@ function filterByDj(name) {
             document.getElementById('djStudioView').classList.add('hidden'); try { document.getElementById('updatesView').classList.add('hidden'); } catch (_) {}
             safeRun('Barra de géneros', renderPortalsSidebar);
             safeRun('Tabla del catálogo', renderTracksTable);
+            // Reintenta la consulta al entrar en TENDENCIA, aunque el primer intento durante la carga haya fallado.
+            refreshYoutubeTrends(dropboxAudioRemixes).then(() => {
+                safeRun('Barra de géneros', renderPortalsSidebar);
+                safeRun('Tabla del catálogo', renderTracksTable);
+            });
         }
 
         function filterNewReleases() {
