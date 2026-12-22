@@ -2123,6 +2123,7 @@ function filterByDj(name) {
                 for(let i=start;i<end;i++){
                     const t=sourceTracks[i];
                     if((currentMode==='video'?isVideoTrack(t):!isVideoTrack(t))&&
+                       (!topOnly||isTopEligible(t))&&
                        (currentGenreFilter==='ALL'||genreMatchesTrack(t,currentGenreFilter))&&
                        monthFilterMatches(t,currentMonthFilter)&&
                        (currentRatingFilter==='ALL'||parseTrackInfo(t).rating===currentRatingFilter)&&
@@ -2133,7 +2134,8 @@ function filterByDj(name) {
                 if(token!==dropboxRenderToken)return;
             }
             const orden=new Map(rows.map(t=>[t,String(trackYear(t)||'0000')+String(trackMonth(t)||'00').padStart(2,'0')]));
-            rows.sort((a,b)=>orden.get(b).localeCompare(orden.get(a))||String(b.date||'').localeCompare(String(a.date||'')));
+            if(topOnly) rows.sort((a,b)=>topScore(b)-topScore(a));
+            else rows.sort((a,b)=>orden.get(b).localeCompare(orden.get(a))||String(b.date||'').localeCompare(String(a.date||'')));
             if(keySortDir){const dir=keySortDir==='asc'?1:-1;rows.sort((a,b)=>{const ra=camelotRank(a),rb=camelotRank(b);if(ra===null&&rb===null)return 0;if(ra===null)return 1;if(rb===null)return -1;return (ra-rb)*dir;});}
             if(token!==dropboxRenderToken)return;
             const pages=Math.max(1,Math.ceil(rows.length/TABLE_PAGE_SIZE));
@@ -2142,7 +2144,7 @@ function filterByDj(name) {
             const pageRows=rows.slice((tablePage-1)*TABLE_PAGE_SIZE,tablePage*TABLE_PAGE_SIZE);
             const status=document.getElementById('dropboxCatalogStatus');if(status)status.classList.remove('hidden');
             if(!pageRows.length){
-                tbody.innerHTML='<tr><td colspan="9" class="py-12 text-center text-slate-400"><i class="fa-brands fa-dropbox text-3xl mb-3 opacity-40"></i><p class="text-sm font-semibold">No hay canciones de Dropbox con este filtro.</p></td></tr>';
+                tbody.innerHTML='<tr><td colspan="9" class="py-12 text-center text-slate-400"><i class="fa-solid fa-fire text-3xl mb-3 opacity-40"></i><p class="text-sm font-semibold">'+(topOnly?(youtubeTrendBusy?'Buscando canciones populares en YouTube y comparando con tus remixes…':(youtubeTrendError?'No se pudo consultar YouTube: '+escapeHtml(youtubeTrendError):'Todavía no hay coincidencias entre YouTube y tu catálogo.')):'No hay canciones de Dropbox con este filtro.')+'</p></td></tr>';
                 return;
             }
             tbody.innerHTML=pageRows.map(t=>{
