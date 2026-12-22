@@ -2462,8 +2462,16 @@ function filterByDj(name) {
                         method: 'POST', headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ items: list.map(t => ({ id: String(t.id), title: String(t.title) })) })
                     });
-                    const data = await response.json().catch(() => ({}));
-                    if (!response.ok) throw new Error(data.error || 'No se pudieron consultar las tendencias de YouTube.');
+                    const responseText = await response.text();
+                    let data = {};
+                    try { data = responseText ? JSON.parse(responseText) : {}; } catch (_) {}
+                    if (!response.ok) {
+                        const detail = data.error || (responseText ? responseText.replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 220) : '');
+                        throw new Error('Error HTTP ' + response.status + (detail ? ': ' + detail : ': la función de YouTube no respondió correctamente.'));
+                    }
+                    if (!data || !Array.isArray(data.matches)) {
+                        throw new Error('La función de YouTube respondió, pero el formato no es válido. HTTP ' + response.status + '.'); 
+                    }
                     youtubeTrendIds = new Set((data.matches || []).map(x => String(x.id)));
                     const views = new Map((data.matches || []).map(x => [String(x.id), Number(x.views) || 0]));
                     list.forEach(t => { t._youtubeTrendViews = views.get(String(t.id)) || 0; });
