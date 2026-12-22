@@ -7,19 +7,19 @@ const YT_VIDEOS_ENDPOINT = 'https://www.googleapis.com/youtube/v3/videos';
 
 function normalize(value) {
   return String(value || '')
-    .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/\\.(mp3|wav|m4a|aac|flac|ogg)$/i, '')
-    .replace(/\\[[^\\]]*\\]|\\([^)]*\\)/g, ' ')
-    .replace(/\\b(official|video|audio|lyric|lyrics|visualizer|remix|edit|intro|outro|clean|dirty|extended|short|version|dj|bootleg|mashup|rework|mix|202[0-9]|19[0-9]{2})\\b/g, ' ')
+    .replace(/\.(mp3|wav|m4a|aac|flac|ogg)$/i, '')
+    .replace(/\[[^\]]*\]|\([^)]*\)/g, ' ')
+    .replace(/\b(official|video|audio|lyric|lyrics|visualizer|remix|edit|intro|outro|clean|dirty|extended|short|version|dj|bootleg|mashup|rework|mix|202[0-9]|19[0-9]{2})\b/g, ' ')
     .replace(/[^a-z0-9]+/g, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
 function candidates(title) {
-  const raw = String(title || '').replace(/\\.(mp3|wav|m4a|aac|flac|ogg)$/i, '');
-  const parts = raw.split(/\\s[-–—|]\\s/).map(x => normalize(x)).filter(x => x.length >= 4);
+  const raw = String(title || '').replace(/\.(mp3|wav|m4a|aac|flac|ogg)$/i, '');
+  const parts = raw.split(/\s[-–—|]\s/).map(x => normalize(x)).filter(x => x.length >= 4);
   const whole = normalize(raw);
   return [...new Set([whole, ...parts])].filter(x => x.length >= 4);
 }
@@ -75,9 +75,7 @@ exports.handler = async function(event) {
       return { statusCode: 502, headers, body: JSON.stringify({ error: reason }) };
     }
 
-    const videoIds = (searchData.items || [])
-      .map(v => v.id && v.id.videoId)
-      .filter(Boolean);
+    const videoIds = (searchData.items || []).map(v => v.id && v.id.videoId).filter(Boolean);
     if (!videoIds.length) {
       return { statusCode: 200, headers, body: JSON.stringify({ matches: [], checked: 0, region: 'DO', publishedAfter: publishedAfterISO }) };
     }
