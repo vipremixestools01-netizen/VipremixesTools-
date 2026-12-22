@@ -2485,7 +2485,7 @@ function filterByDj(name) {
                     youtubeTrendIds = new Set((data.matches || []).map(x => String(x.id)));
                     const views = new Map((data.matches || []).map(x => [String(x.id), Number(x.views) || 0]));
                     list.forEach(t => { t._youtubeTrendViews = views.get(String(t.id)) || 0; });
-                    try { localStorage.setItem('vip_youtube_trend_ids', JSON.stringify({ at: Date.now(), ids: [...youtubeTrendIds], views: [...views] })); } catch (_) {}
+                    try { localStorage.setItem('vip_youtube_trend_ids_3m', JSON.stringify({ at: Date.now(), ids: [...youtubeTrendIds], views: [...views] })); } catch (_) {}
                     if (topOnly) { renderPortalsSidebar(); renderTracksTable(); }
                     return data.matches || [];
                 } catch (e) { youtubeTrendError = e && e.message ? e.message : 'No se pudo conectar con YouTube.'; console.warn('TENDENCIA YouTube:', e); return []; }
@@ -2495,7 +2495,7 @@ function filterByDj(name) {
         }
         function restoreYoutubeTrends() {
             try {
-                const cached = JSON.parse(localStorage.getItem('vip_youtube_trend_ids') || '{}');
+                const cached = JSON.parse(localStorage.getItem('vip_youtube_trend_ids_3m') || '{}');
                 if (cached.at && Date.now() - cached.at < 6 * 60 * 60 * 1000 && Array.isArray(cached.ids)) {
                     youtubeTrendIds = new Set(cached.ids.map(String));
                     const views = new Map(cached.views || []);
