@@ -667,7 +667,7 @@
                 </div>
                 <div class="relative shrink-0" id="typeFilterWrap"><button type="button" onclick="toggleNavFilter('typeFilterMenu',event)" class="nav-filter-trigger" aria-haspopup="true">Tipo de remix <i class="fa-solid fa-chevron-down"></i></button><div id="typeFilterMenu" class="nav-filter-menu hidden"></div><select id="typeSelectFilter" class="sr-only" onchange="filterByType(this.value)" aria-label="Tipo de remix"><option value="ALL">Tipo de remix</option></select></div>
                 <div class="relative shrink-0" id="ratingFilterWrap"><button type="button" onclick="toggleNavFilter('ratingFilterMenu',event)" class="nav-filter-trigger" aria-haspopup="true">Clean / Dirty <i class="fa-solid fa-chevron-down"></i></button><div id="ratingFilterMenu" class="nav-filter-menu hidden"></div><select id="ratingSelectFilter" class="sr-only" onchange="filterByRating(this.value)" aria-label="Clean / Dirty"><option value="ALL">Clean / Dirty</option><option value="Clean">Clean</option><option value="Dirty">Dirty</option></select></div>
-
+                <a href="#" onclick="event.preventDefault();filterTop50()" class="hover:text-brand-crimson transition flex items-center gap-2 shrink-0"><i class="fa-solid fa-fire text-base text-blue-600"></i> Top</a>
                 <a href="#" onclick="event.preventDefault();showUpdatesView()" id="updatesNavLink" class="hover:text-brand-crimson transition flex items-center gap-2 shrink-0"><i class="fa-solid fa-folder-open text-base text-blue-600"></i> Updates Audio</a>
                 <a href="#" onclick="event.preventDefault();showPlansView()" class="hover:text-brand-crimson transition shrink-0">Membresías</a>
                 <a href="#" onclick="event.preventDefault();joinWhatsAppGroup()" data-wa-group style="display:none" class="text-[#128C7E] hover:text-[#25D366] transition flex items-center gap-1.5"><i class="fa-brands fa-whatsapp text-base"></i> Grupo VIP</a>
@@ -683,7 +683,7 @@
     <nav class="lg:hidden flex items-center justify-around bg-white border-b border-brand-border text-xs font-semibold text-slate-700 py-2.5">
         <a href="#" onclick="event.preventDefault();resetFilters()">Catálogo</a>
         <a href="#" onclick="event.preventDefault();toggleGenreNav(event)">Géneros</a>
-
+        <a href="#" onclick="event.preventDefault();filterTop50()">Top</a>
         <a href="#" onclick="event.preventDefault();showUpdatesView()">Updates Audio</a>
         <a href="#" onclick="event.preventDefault();showPlansView()">Membresías</a>
         <a href="https://vipremixestools.com/downloads.html?utm_source=chatgpt.com" target="_blank" rel="noopener noreferrer" class="text-brand-crimson font-bold whitespace-nowrap"><i class="fa-solid fa-download"></i> Apps</a>
@@ -884,7 +884,7 @@
                 <div id="djTab-batch" class="space-y-4">
                     <div id="djPopCard" class="hidden bg-white border border-brand-border rounded-2xl p-5 shadow-sm">
                         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                            <div><h3 class="font-extrabold text-lg"><i class="fa-solid fa-music text-brand-crimson mr-1.5"></i>Top · Canciones nuevas</h3><p class="text-xs text-slate-500">Busca cada canción por artista y nombre en Deezer para saber su fecha de lanzamiento. Las de 2025 en adelante entran al Top. Se hace solo al subir un lote.</p></div>
+                            <div><h3 class="font-extrabold text-lg"><i class="fa-solid fa-fire text-brand-crimson mr-1.5"></i>Top · Canciones nuevas</h3><p class="text-xs text-slate-500">Busca cada canción por artista y nombre en Deezer para saber su fecha de lanzamiento. Las de 2025 en adelante entran al Top. Se hace solo al subir un lote.</p></div>
                             <div class="flex flex-wrap gap-2 items-center">
                                 <select id="djPopGenre" onchange="djPopRefreshSummary()" class="border border-brand-border rounded-lg px-3 py-2.5 text-xs font-bold bg-white text-slate-700"><option value="">Todos los géneros</option></select>
                                 <button id="djPopBtn" type="button" onclick="djAnalyzePopularity({})" class="bg-brand-crimson text-white rounded-lg px-4 py-2.5 text-xs font-bold"><i class="fa-solid fa-magnifying-glass mr-1"></i>Analizar pendientes</button>
@@ -1429,7 +1429,8 @@
         let isPlaying = false;
         let currentPlayingId = null;
         let newOnly = false;
-let audioPlayer = new Audio();
+        let topOnly = false;
+        let audioPlayer = new Audio();
         audioPlayer.preload = 'metadata';
         
         let currentUser = null;
@@ -1547,7 +1548,7 @@ let audioPlayer = new Audio();
             const menu = document.getElementById('genreNavMenu'); if (!menu) return;
             const video = currentMode === 'video';
             const pool = catalogSourceTracks().filter(t => video ? isVideoTrack(t) : !isVideoTrack(t));
-            const isAll = !newOnly && currentGenreFilter === 'ALL' && currentPortalFilter === 'ALL';
+            const isAll = !topOnly && !newOnly && currentGenreFilter === 'ALL' && currentPortalFilter === 'ALL';
             let html = `<button type="button" class="${isAll ? 'active' : ''}" onclick="closeGenreNav();showFullCatalog()"><span>${video ? 'Todos los videos' : 'Todo el Catálogo'}</span><small>${pool.length}</small></button>`;
             genresList.forEach(g => {
                 const n = pool.filter(t => genreMatchesTrack(t, g)).length;
@@ -2021,7 +2022,7 @@ function filterByDj(name) {
             });
 
             if (newOnly) filtered = [...filtered].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 30);
-            
+            if (topOnly) filtered = filtered.filter(isTopEligible).sort((a, b) => topScore(b) - topScore(a));
             if (keySortDir) {
                 const dir = keySortDir === 'asc' ? 1 : -1;
                 // Las canciones sin key siempre quedan al final
@@ -2035,7 +2036,7 @@ function filterByDj(name) {
             }
 
             // Si cambió algún filtro/búsqueda/modo, vuelve a la página 1; si solo cambió el play o un favorito, se queda.
-            const sig = [currentPortalFilter, currentGenreFilter, currentMonthFilter, currentRatingFilter, currentTypeFilter, searchQuery, currentMode, newOnly, keySortDir].join('|');
+            const sig = [currentPortalFilter, currentGenreFilter, currentMonthFilter, currentRatingFilter, currentTypeFilter, searchQuery, currentMode, newOnly, topOnly, keySortDir].join('|');
             if (sig !== tableSig) { tableSig = sig; tablePage = 1; }
             const pages = Math.max(1, Math.ceil(filtered.length / TABLE_PAGE_SIZE));
             if (tablePage > pages) tablePage = pages;
@@ -2047,7 +2048,7 @@ function filterByDj(name) {
                     <tr>
                         <td colspan="9" class="py-12 text-center text-slate-400">
                             <i class="fa-solid fa-music text-3xl mb-3 opacity-30"></i>
-                            <p class="text-sm font-semibold">No hay remixes subidos con este filtro.</p>
+                            <p class="text-sm font-semibold">${topOnly ? 'Aún no hay canciones de 2025 en adelante encontradas. Corre «Actualizar popularidad» en el panel DJ.' : 'No hay remixes subidos con este filtro.'}</p>
                             <p class="text-xs text-slate-500 mt-1">El administrador puede subir lotes de audio desde el botón superior.</p>
                         </td>
                     </tr>
@@ -2082,7 +2083,7 @@ function filterByDj(name) {
                             </button>
                         </td>
                         <td class="py-3 pl-5 pr-5 min-w-0">
-                            <div class="catalog-song-title" title="${escapeHtml(track.title)}">${''}${escapeHtml(track.title)}</div>
+                            <div class="catalog-song-title" title="${escapeHtml(track.title)}">${topOnly ? `<span class="inline-block bg-brand-crimson text-white text-[10px] font-extrabold rounded-md px-1.5 py-0.5 mr-1.5 align-middle">#${topPos + 1 + (tablePage - 1) * TABLE_PAGE_SIZE}</span>` : ''}${escapeHtml(track.title)}</div>
                             <div class="catalog-mobile-meta md:hidden">${fmtShortDate(track.date)}${track.genre ? ' · ' + escapeHtml(track.genre) : ''}${trackTypes(track).length ? ' · ' + escapeHtml(trackTypes(track).join(', ')) : ''}</div>
                         </td>
                         <td class="py-3 px-2 text-center hidden md:table-cell">${versionCell}</td>
@@ -2132,8 +2133,7 @@ function filterByDj(name) {
                 if(token!==dropboxRenderToken)return;
             }
             const orden=new Map(rows.map(t=>[t,String(trackYear(t)||'0000')+String(trackMonth(t)||'00').padStart(2,'0')]));
-            
-            else rows.sort((a,b)=>orden.get(b).localeCompare(orden.get(a))||String(b.date||'').localeCompare(String(a.date||'')));
+            rows.sort((a,b)=>orden.get(b).localeCompare(orden.get(a))||String(b.date||'').localeCompare(String(a.date||'')));
             if(keySortDir){const dir=keySortDir==='asc'?1:-1;rows.sort((a,b)=>{const ra=camelotRank(a),rb=camelotRank(b);if(ra===null&&rb===null)return 0;if(ra===null)return 1;if(rb===null)return -1;return (ra-rb)*dir;});}
             if(token!==dropboxRenderToken)return;
             const pages=Math.max(1,Math.ceil(rows.length/TABLE_PAGE_SIZE));
@@ -2142,7 +2142,7 @@ function filterByDj(name) {
             const pageRows=rows.slice((tablePage-1)*TABLE_PAGE_SIZE,tablePage*TABLE_PAGE_SIZE);
             const status=document.getElementById('dropboxCatalogStatus');if(status)status.classList.remove('hidden');
             if(!pageRows.length){
-                tbody.innerHTML='<tr><td colspan="9" class="py-12 text-center text-slate-400"><i class="fa-solid fa-music text-3xl mb-3 opacity-30"></i><p class="text-sm font-semibold">No hay canciones de Dropbox con este filtro.</p></td></tr>';
+                tbody.innerHTML='<tr><td colspan="9" class="py-12 text-center text-slate-400"><i class="fa-brands fa-dropbox text-3xl mb-3 opacity-40"></i><p class="text-sm font-semibold">No hay canciones de Dropbox con este filtro.</p></td></tr>';
                 return;
             }
             tbody.innerHTML=pageRows.map(t=>{
@@ -2150,7 +2150,7 @@ function filterByDj(name) {
                 const ratingPill=info.rating?'<span class="'+(info.rating==='Dirty'?'bg-red-50 text-red-600 border-red-100':'bg-emerald-50 text-emerald-600 border-emerald-100')+' border font-semibold px-2 py-0.5 rounded-full text-[10px] leading-none whitespace-nowrap">'+info.rating+'</span>':'<span class="text-slate-300">—</span>';
                 const typeCell=typeList.length?'<div class="flex flex-wrap items-center justify-center gap-1">'+typeList.map(x=>'<button type="button" data-type="'+escapeHtml(x)+'" onclick="filterByType(this.dataset.type)" title="Filtrar: '+escapeHtml(x)+'" class="bg-blue-50 text-brand-crimson hover:bg-blue-100 font-semibold px-2 py-0.5 rounded-full text-[10px] leading-tight whitespace-nowrap">'+escapeHtml(x)+'</button>').join('')+'</div>':'<span class="text-slate-300">—</span>';
                 const id=JSON.stringify(t.id).replace(/\"/g,'&quot;'),genre=escapeHtml(t.genre||'Dropbox'),date=t.updYear?(t.updMonth?MESES[t.updMonth-1]+' '+t.updYear:String(t.updYear)):'',dayDate=t.date?fmtShortDate(t.date):'';
-                return '<tr class="transition group hover:bg-slate-50"><td class="py-5 pl-6 pr-2 text-sm font-normal text-[#94a3b8] whitespace-nowrap hidden md:table-cell">'+(dayDate||escapeHtml(date))+'</td><td class="py-3 px-2 text-center"><button onclick="playDropboxTrack('+id+')" aria-label="Reproducir" class="w-9 h-9 rounded-full bg-brand-crimson inline-flex items-center justify-center"><i class="fa-solid fa-play text-xs"></i></button></td><td class="py-3 pl-5 pr-5 min-w-0"><div class="catalog-song-title" title="'+escapeHtml(t.title)+'">'+escapeHtml(t.title)+'</div>'+'<div class="catalog-mobile-meta md:hidden">'+(dayDate||escapeHtml(date))+' · '+genre+'</div></td><td class="py-3 px-2 text-center hidden md:table-cell">'+ratingPill+'</td><td class="py-3 px-3 text-sm text-slate-500 text-center hidden md:table-cell">'+(t.bpm?escapeHtml(t.bpm):'—')+'</td><td class="py-3 px-2 text-center hidden md:table-cell">'+keyPillHtml(t)+'</td><td class="py-3 px-2 text-center hidden lg:table-cell">'+typeCell+'</td><td class="py-3 px-2 text-center hidden md:table-cell"><span class="inline-block bg-blue-50 text-brand-crimson font-semibold px-3 py-1 rounded-full text-[12px]">'+genre+'</span></td><td class="py-3 px-3 pr-5"><div class="flex items-center justify-center"><button onclick="downloadDropboxTrack('+id+')" title="Descargar desde Dropbox" class="w-9 h-9 rounded-full text-slate-600 hover:text-brand-crimson"><i class="fa-solid '+(hasMembership()?'fa-download':'fa-lock')+' text-lg"></i></button></div></td></tr>';
+                return '<tr class="transition group hover:bg-slate-50"><td class="py-5 pl-6 pr-2 text-sm font-normal text-[#94a3b8] whitespace-nowrap hidden md:table-cell">'+(dayDate||escapeHtml(date))+'</td><td class="py-3 px-2 text-center"><button onclick="playDropboxTrack('+id+')" aria-label="Reproducir" class="w-9 h-9 rounded-full bg-brand-crimson inline-flex items-center justify-center"><i class="fa-solid fa-play text-xs"></i></button></td><td class="py-3 pl-5 pr-5 min-w-0"><div class="catalog-song-title" title="'+escapeHtml(t.title)+'">'+escapeHtml(t.title)+'</div><div class="catalog-mobile-meta md:hidden">'+(dayDate||escapeHtml(date))+' · '+genre+'</div></td><td class="py-3 px-2 text-center hidden md:table-cell">'+ratingPill+'</td><td class="py-3 px-3 text-sm text-slate-500 text-center hidden md:table-cell">'+(t.bpm?escapeHtml(t.bpm):'—')+'</td><td class="py-3 px-2 text-center hidden md:table-cell">'+keyPillHtml(t)+'</td><td class="py-3 px-2 text-center hidden lg:table-cell">'+typeCell+'</td><td class="py-3 px-2 text-center hidden md:table-cell"><span class="inline-block bg-blue-50 text-brand-crimson font-semibold px-3 py-1 rounded-full text-[12px]">'+genre+'</span></td><td class="py-3 px-3 pr-5"><div class="flex items-center justify-center"><button onclick="downloadDropboxTrack('+id+')" title="Descargar desde Dropbox" class="w-9 h-9 rounded-full text-slate-600 hover:text-brand-crimson"><i class="fa-solid '+(hasMembership()?'fa-download':'fa-lock')+' text-lg"></i></button></div></td></tr>';
             }).join('');
         }
         async function playDropboxTrack(id){
@@ -2251,12 +2251,18 @@ function filterByDj(name) {
         function renderGenresSidebar(container) {
             const video = currentMode === 'video';
             const vids = catalogSourceTracks().filter(t => video ? isVideoTrack(t) : !isVideoTrack(t));
-            const btn = (g, label, n, icon) => `<button onclick="${g === 'ALL' ? 'showFullCatalog()' : 'filterByGenreSidebar(' + JSON.stringify(g).replace(/"/g, '&quot;') + ')'}" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${(g === 'ALL' ? (currentGenreFilter === 'ALL') : currentGenreFilter === g) ? 'bg-brand-crimson text-white shadow-md' : 'text-slate-600 hover:bg-slate-100'}"><span class="truncate"><i class="fa-solid ${icon} mr-2"></i>${escapeHtml(label)}</span><span class="bg-black/30 px-2 py-0.5 rounded-full text-[10px] shrink-0">${n}</span></button>`;
-            let html = '';\nhtml += btn('ALL', video ? 'Todos los videos' : 'Todo el Catálogo', vids.length, video ? 'fa-film' : 'fa-globe');
-            genresList.forEach(g => { html += btn(g, g, vids.filter(v => genreMatchesTrack(v, g)).length, video ? 'fa-circle-play' : 'fa-music'); });
+            const btn = (g, label, n, icon) => `<button onclick="${g === 'ALL' ? 'showFullCatalog()' : 'filterByGenreSidebar(' + JSON.stringify(g).replace(/"/g, '&quot;') + ')'}" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${(g === 'ALL' ? (!topOnly && currentGenreFilter === 'ALL') : currentGenreFilter === g) ? 'bg-brand-crimson text-white shadow-md' : 'text-slate-600 hover:bg-slate-100'}"><span class="truncate"><i class="fa-solid ${icon} mr-2"></i>${escapeHtml(label)}</span><span class="bg-black/30 px-2 py-0.5 rounded-full text-[10px] shrink-0">${n}</span></button>`;
+            let html = video ? '' : `<button onclick="filterTop50()" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${topOnly ? 'bg-brand-crimson text-white shadow-md' : 'text-brand-crimson bg-blue-50 hover:bg-blue-100'}"><span class="flex items-center gap-2"><i class="fa-solid fa-fire"></i><span>Top · Más pegados</span></span><span class="bg-black/30 px-2 py-0.5 rounded-full text-[10px] shrink-0">${allRemixes.filter(isTopEligible).length}</span></button>`;
+            html += btn('ALL', video ? 'Todos los videos' : 'Todo el Catálogo', vids.length, video ? 'fa-film' : 'fa-globe');
+            // Con el Top activo, cada género muestra cuántas canciones del Top tiene; el catálogo siempre cuenta todo
+            const genrePool = (topOnly && !video) ? vids.filter(isTopEligible) : vids;
+            genresList.forEach(g => { html += btn(g, g, genrePool.filter(v => genreMatchesTrack(v, g)).length, video ? 'fa-circle-play' : 'fa-music'); });
             container.innerHTML = html;
         }
+        // Botón «Todo el Catálogo»: sale del Top y muestra todas las canciones, sin género
         function showFullCatalog() {
+            // Todo el Catálogo es una vista independiente: desactiva Top y cualquier filtro anterior.
+            topOnly = false;
             newOnly = false;
             currentPortalFilter = 'ALL';
             currentGenreFilter = 'ALL';
@@ -2407,7 +2413,7 @@ function filterByDj(name) {
 
         function filterByPortal(portalName) {
             currentPortalFilter = portalName;
-            newOnly = false;
+            newOnly = false; topOnly = false;
             document.getElementById('mainViewContainer').classList.remove('hidden');
             document.getElementById('membershipsViewContainer').classList.add('hidden');
             document.getElementById('adminDashboardView').classList.add('hidden');
@@ -2422,6 +2428,7 @@ function filterByDj(name) {
             currentPortalFilter = 'ALL';
             if (currentMonthFilter !== 'COLECCION') currentMonthFilter = 'ALL';
             currentRatingFilter = 'ALL'; currentTypeFilter = 'ALL';
+            // topOnly se conserva si ya estaba activo
             newOnly = false;
             searchQuery = '';
             const search = document.getElementById('searchInput'); if (search) search.value = '';
@@ -2435,8 +2442,34 @@ function filterByDj(name) {
             safeRun('Tabla del catálogo', renderTracksTable);
         }
 
+        // ===== TOP 50: popularidad (Deezer) + recencia de la canción original =====
+        const TOP_MIN_DATE = '2025-01-01'; // el Top solo incluye canciones lanzadas desde esta fecha
+        // Elegible: la canción se encontró en Deezer por artista + título y su fecha de lanzamiento es de 2025 en adelante (no se exige popularidad)
+        function isTopEligible(t) {
+            return !isVideoTrack(t) && t.popStatus === 'ok' && /^\d{4}-\d{2}-\d{2}$/.test(t.releaseDate || '') && t.releaseDate >= TOP_MIN_DATE;
+        }
+        function topScore(t) {
+            const pop = Math.min(1, Math.log10(1 + (t.popularity || 0)) / 6); // la popularidad solo sirve para ordenar, no para entrar al Top
+            const ref = t.releaseDate || t.date || '';
+            const age = ref ? Math.max(0, (Date.now() - new Date(ref).getTime()) / 86400000) : 3650;
+            const rec = Math.pow(0.5, age / 365);   // vida media de 1 año
+            return pop * 0.65 + rec * 0.35;
+        }
+        function filterTop50() {
+            topOnly = true; newOnly = false;
+            // Se conserva el género elegido: Top + género = Top de ese género
+            currentPortalFilter = "ALL"; currentMonthFilter = "ALL"; currentRatingFilter = "ALL"; currentTypeFilter = 'ALL';
+            const sel = document.getElementById('genreSelectFilter'); if (sel) sel.value = currentGenreFilter || "ALL";
+            document.getElementById('mainViewContainer').classList.remove('hidden');
+            document.getElementById('membershipsViewContainer').classList.add('hidden');
+            document.getElementById('adminDashboardView').classList.add('hidden');
+            document.getElementById('djStudioView').classList.add('hidden'); try { document.getElementById('updatesView').classList.add('hidden'); } catch (_) {}
+            safeRun('Barra de géneros', renderPortalsSidebar);
+            safeRun('Tabla del catálogo', renderTracksTable);
+        }
+
         function filterNewReleases() {
-            newOnly = true;
+            newOnly = true; topOnly = false;
             currentPortalFilter = "ALL";
             currentGenreFilter = "ALL";
             document.getElementById('genreSelectFilter').value = "ALL";
@@ -2539,7 +2572,7 @@ function filterByDj(name) {
             taActiveName = name; taActiveQuery = q;
             // Se reinician los filtros y se busca por el artista: el catálogo de abajo muestra solo sus canciones.
             currentPortalFilter = 'ALL'; currentMonthFilter = 'ALL'; currentRatingFilter = 'ALL'; currentTypeFilter = 'ALL';
-            newOnly = false; currentGenreFilter = 'ALL';
+            newOnly = false; topOnly = false; currentGenreFilter = 'ALL';
             const genreSelect = document.getElementById('genreSelectFilter'); if (genreSelect) genreSelect.value = 'ALL';
             const search = document.getElementById('searchInput'); if (search) search.value = name;
             searchQuery = q; tablePage = 1;
@@ -3116,7 +3149,6 @@ async function loadDropboxCatalog(force=false) {
     if(currentCatalogSource==='dropbox' && (currentMode==='video')===(media==='video')){
      renderMonthFilter();renderRatingFilter();renderTypeFilter();renderPortalsSidebar();renderTracksTable();updateSummaryCounts();
     }
-    
     if(status)status.innerHTML='<span style="color:#22c55e;font-weight:700">➜</span> Catálogo listo';
     return target;
    }
@@ -3282,7 +3314,6 @@ async function loadDropboxCatalog(force=false) {
     if(status)status.textContent='Cargando catálogo';
     }
    const tracks=media==='video'?dropboxVideoRemixes:dropboxAudioRemixes;
-   
    if(media==='video')dropboxVideoLoaded=!missingDropboxYears.length;else dropboxAudioLoaded=!missingDropboxYears.length;
    if(currentCatalogSource==='dropbox' && (currentMode==='video')===(media==='video')){
     renderMonthFilter();renderRatingFilter();renderTypeFilter();renderPortalsSidebar();renderTracksTable();updateSummaryCounts();
@@ -3307,7 +3338,7 @@ function applyCatalogSourcePermission(){
 }
 async function switchCatalogSource(source){
  if(!isAdmin && source!=='dropbox')source='dropbox';
- currentCatalogSource=source==='dropbox'?'dropbox':'supabase';const dbxStatus=document.getElementById('dropboxCatalogStatus');if(dbxStatus&&isAdmin&&currentCatalogSource==='dropbox'){dbxStatus.classList.remove('hidden');dbxStatus.textContent='Preparando conexión con Dropbox…';}else if(dbxStatus){dbxStatus.classList.add('hidden');}currentPortalFilter='ALL';currentGenreFilter='ALL';currentMonthFilter='ALL';currentRatingFilter='ALL';currentTypeFilter='ALL';searchQuery='';newOnly=false;
+ currentCatalogSource=source==='dropbox'?'dropbox':'supabase';const dbxStatus=document.getElementById('dropboxCatalogStatus');if(dbxStatus&&isAdmin&&currentCatalogSource==='dropbox'){dbxStatus.classList.remove('hidden');dbxStatus.textContent='Preparando conexión con Dropbox…';}else if(dbxStatus){dbxStatus.classList.add('hidden');}currentPortalFilter='ALL';currentGenreFilter='ALL';currentMonthFilter='ALL';currentRatingFilter='ALL';currentTypeFilter='ALL';searchQuery='';topOnly=false;newOnly=false;
  const q=document.getElementById('searchInput');if(q)q.value='';const s=document.getElementById('catalogSourceSelect');if(s)s.value=currentCatalogSource;applyCatalogSourcePermission();
  renderMonthFilter();renderRatingFilter();renderTypeFilter();renderPortalsSidebar();renderTracksTable();updateSummaryCounts();
  // La carga de Dropbox continúa en segundo plano; filtros y sesiones siguen disponibles.
@@ -5453,7 +5484,7 @@ function djPopPending(ignoreGenre){const gen=ignoreGenre?'':djPopGenre();return 
 function djPopRefreshSummary(){
  const el=document.getElementById('djPopSummary');if(!el||djPopRunning)return;
  djPopFillGenres();const gen=djPopGenre();
- const aud=djKeyPool().filter(t=>!isVideoTrack(t)&&djPopIsRecent(t)&&(!gen||t.genre===gen)),ok=aud.filter(t=>t.popStatus==='ok').length,no=aud.filter(t=>t.popStatus==='nomatch').length,;
+ const aud=djKeyPool().filter(t=>!isVideoTrack(t)&&djPopIsRecent(t)&&(!gen||t.genre===gen)),ok=aud.filter(t=>t.popStatus==='ok').length,no=aud.filter(t=>t.popStatus==='nomatch').length,top=aud.filter(isTopEligible).length;
  el.textContent=`${gen?'Género: '+gen+' · ':''}Canciones nuevas (2025+): ${aud.length} · En el Top: ${top} · Encontradas: ${ok} · Sin coincidencia: ${no} · Pendientes: ${djPopPending().length}.`;
 }
 // opts.all: vuelve a consultar todo · opts.auto: se llama al terminar una subida (solo temas recientes, sin avisos)
