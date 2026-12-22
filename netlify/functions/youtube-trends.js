@@ -2,6 +2,7 @@
 // Consulta los videos musicales populares de YouTube en República Dominicana
 // y devuelve únicamente remixes cuyo título coincide con una canción de esa lista.
 // La API key permanece en el servidor: process.env.YOUTUBE_API_KEY.
+// Endpoint esperado: /.netlify/functions/youtube-trends
 const YT_ENDPOINT = 'https://www.googleapis.com/youtube/v3/videos';
 
 function normalize(value) {
