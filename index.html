@@ -2458,20 +2458,29 @@ function filterByDj(name) {
             youtubeTrendBusy = (async () => {
                 youtubeTrendError = '';
                 try {
-                    const response = await fetch('/.netlify/functions/youtube-trends', {
-                        method: 'POST', headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ items: list.map(t => ({ id: String(t.id), title: String(t.title) })) })
-                    });
-                    const responseText = await response.text();
-                    let data = {};
-                    try { data = responseText ? JSON.parse(responseText) : {}; } catch (_) {}
-                    if (!response.ok) {
-                        const detail = data.error || (responseText ? responseText.replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 220) : '');
-                        throw new Error('Error HTTP ' + response.status + (detail ? ': ' + detail : ': la función de YouTube no respondió correctamente.'));
+                    // Enviar el catálogo por paquetes para evitar HTTP 413 (payload demasiado grande).
+                    const trendItems = list.map(t => ({ id: String(t.id), title: String(t.title) }));
+                    const batchSize = 1500;
+                    const allMatches = [];
+                    for (let start = 0; start < trendItems.length; start += batchSize) {
+                        const batch = trendItems.slice(start, start + batchSize);
+                        const response = await fetch('/.netlify/functions/youtube-trends', {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ items: batch })
+                        });
+                        const responseText = await response.text();
+                        let data = {};
+                        try { data = responseText ? JSON.parse(responseText) : {}; } catch (_) {}
+                        if (!response.ok) {
+                            const detail = data.error || (responseText ? responseText.replace(/<[^>]*>/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 220) : '');
+                            throw new Error('Error HTTP ' + response.status + ' en paquete ' + (Math.floor(start / batchSize) + 1) + (detail ? ': ' + detail : ': la función de YouTube no respondió correctamente.'));
+                        }
+                        if (!data || !Array.isArray(data.matches)) {
+                            throw new Error('La función de YouTube respondió con un formato no válido en el paquete ' + (Math.floor(start / batchSize) + 1) + '.');
+                        }
+                        allMatches.push(...data.matches);
                     }
-                    if (!data || !Array.isArray(data.matches)) {
-                        throw new Error('La función de YouTube respondió, pero el formato no es válido. HTTP ' + response.status + '.'); 
-                    }
+                    const data = { matches: allMatches };
                     youtubeTrendIds = new Set((data.matches || []).map(x => String(x.id)));
                     const views = new Map((data.matches || []).map(x => [String(x.id), Number(x.views) || 0]));
                     list.forEach(t => { t._youtubeTrendViews = views.get(String(t.id)) || 0; });
