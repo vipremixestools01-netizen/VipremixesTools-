@@ -2483,23 +2483,36 @@ function filterByDj(name) {
                 }
             } catch (_) {}
         }
-        function filterTop50() {
-            topOnly = true; newOnly = false;
-            // Se conserva el género elegido: Top + género = Top de ese género
-            currentPortalFilter = "ALL"; currentMonthFilter = "ALL"; currentRatingFilter = "ALL"; currentTypeFilter = 'ALL';
-            const sel = document.getElementById('genreSelectFilter'); if (sel) sel.value = currentGenreFilter || "ALL";
-            document.getElementById('mainViewContainer').classList.remove('hidden');
-            document.getElementById('membershipsViewContainer').classList.add('hidden');
-            document.getElementById('adminDashboardView').classList.add('hidden');
-            document.getElementById('djStudioView').classList.add('hidden'); try { document.getElementById('updatesView').classList.add('hidden'); } catch (_) {}
-            safeRun('Barra de géneros', renderPortalsSidebar);
-            safeRun('Tabla del catálogo', renderTracksTable);
-            // Reintenta la consulta al entrar en TENDENCIA, aunque el primer intento durante la carga haya fallado.
-            refreshYoutubeTrends(dropboxAudioRemixes).then(() => {
-                safeRun('Barra de géneros', renderPortalsSidebar);
-                safeRun('Tabla del catálogo', renderTracksTable);
-            });
-        }
+        // Exponer el manejador explícitamente en window para que los onclick del menú
+        // funcionen también después de que otros módulos actualicen el catálogo.
+        window.filterTop50 = function () {
+            try {
+                topOnly = true; newOnly = false;
+                currentPortalFilter = "ALL"; currentMonthFilter = "ALL"; currentRatingFilter = "ALL"; currentTypeFilter = 'ALL';
+                const main = document.getElementById('mainViewContainer');
+                const memberships = document.getElementById('membershipsViewContainer');
+                const admin = document.getElementById('adminDashboardView');
+                const studio = document.getElementById('djStudioView');
+                const updates = document.getElementById('updatesView');
+                if (main) main.classList.remove('hidden');
+                if (memberships) memberships.classList.add('hidden');
+                if (admin) admin.classList.add('hidden');
+                if (studio) studio.classList.add('hidden');
+                if (updates) updates.classList.add('hidden');
+                const sel = document.getElementById('genreSelectFilter');
+                if (sel) sel.value = currentGenreFilter || "ALL";
+                safeRun('Barra de géneros TENDENCIA', renderPortalsSidebar);
+                safeRun('Tabla TENDENCIA', renderTracksTable);
+                const tracks = Array.isArray(dropboxAudioRemixes) ? dropboxAudioRemixes : [];
+                refreshYoutubeTrends(tracks).then(() => {
+                    safeRun('Barra de géneros TENDENCIA', renderPortalsSidebar);
+                    safeRun('Tabla TENDENCIA', renderTracksTable);
+                }).catch(error => console.error('[VIP] Error al abrir TENDENCIA:', error));
+            } catch (error) {
+                console.error('[VIP] No se pudo abrir TENDENCIA:', error);
+                alert('No se pudo abrir TENDENCIA. Revisa la consola del navegador.');
+            }
+        };
 
         function filterNewReleases() {
             newOnly = true; topOnly = false;
