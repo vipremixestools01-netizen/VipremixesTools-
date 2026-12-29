@@ -2617,6 +2617,19 @@ function filterByDj(name) {
         function playTrack(index) {
             const track = allRemixes[index];
             if(!track) return;
+            // Mantener los medios separados: los archivos de video usan su propio reproductor/modal.
+            // Así reciben la misma acción de reproducción desde el catálogo sin enviarlos al audioPlayer.
+            if (isVideoTrack(track)) {
+                const video = document.getElementById('videoModalPlayer');
+                if (currentVideoIndex === index && video && !document.getElementById('videoModal').classList.contains('hidden')) {
+                    if (video.paused) video.play().catch(e => console.error(e));
+                    else video.pause();
+                    return;
+                }
+                if (!track.audioUrl) { showToast('Este video no tiene una URL de reproducción disponible.'); return; }
+                openVideoModal(track.audioUrl, track);
+                return;
+            }
             if(currentPlayingIndex === index) {
                 togglePlayPause();
                 return;
