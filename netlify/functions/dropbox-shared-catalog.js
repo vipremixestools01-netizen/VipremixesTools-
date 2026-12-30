@@ -1,6 +1,6 @@
 // Shared, server-side Dropbox catalog cache. Visitors only read this manifest;
 // only the verified site administrator may publish completed year snapshots.
-const SUPABASE_URL = String(process.env.SUPABASE_URL || ('https://' + 'hcyuwwwwwdqzxjrfqcyf' + '.supabase' + '.co')).replace(/\\/+$/, '');
+const SUPABASE_URL = String(process.env.SUPABASE_URL || ('https://' + 'hcyuwwwwwdqzxjrfqcyf' + '.supabase' + '.co')).replace(/\/+$/, '');
 const SUPABASE_KEY = String(process.env.SUPABASE_ANON_KEY || ('sb_publishable_' + 'Y7FUvF1VdDsdbXPQpalQcA_djd2cIpU')).trim();
 const CHUNK_SIZE = 4000;
 const maxYear = () => Math.max(2027, new Date().getFullYear() + 1);
