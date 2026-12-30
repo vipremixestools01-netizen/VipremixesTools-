@@ -57,12 +57,27 @@ exports.handler = async event => {
     const token = await accessToken();
     if (action === 'link' || action === 'preview-link') {
       const path = String(body.path || '').trim().replace(/\\/g, '/');
-      if (!path.startsWith('/') || path.length > 1000 || path.includes('..')) return reply(400, { error: 'Ruta inválida.' });
+      const dropboxId = String(body.dropbox_id || '').trim();
+      const validPath = path.startsWith('/') && path.length <= 1000 && !path.includes('..');
+      const validId = /^id:[A-Za-z0-9!_-]+$/.test(dropboxId);
+      if (action === 'preview-link' && !validPath) return reply(400, { error: 'Ruta inválida.' });
+      if (action === 'link' && !validPath && !validId) return reply(400, { error: 'Ruta o identificador de Dropbox inválido.' });
       if (action === 'preview-link') {
         const ext = extOf(path);
         if (!(path.toLowerCase().startsWith(AUDIO_ROOT.toLowerCase() + '/') || path.toLowerCase().startsWith(STORE_ROOT.toLowerCase() + '/')) || !['mp3','wav','m4a','aac','flac','ogg'].includes(ext)) return reply(403, { error: 'La vista previa solo permite archivos de audio del catálogo.' });
       }
-      const result = await dbx('/files/get_temporary_link', token, { path });
+      // Dropbox file IDs siguen siendo válidos aunque el archivo se mueva o cambie su ruta.
+      // Si el ID no resuelve, se intenta la ruta publicada en el índice como compatibilidad.
+      let result;
+      if (action === 'link' && validId) {
+        try { result = await dbx('/files/get_temporary_link', token, { path: dropboxId }); }
+        catch (error) {
+          if (!validPath) throw error;
+          result = await dbx('/files/get_temporary_link', token, { path });
+        }
+      } else {
+        result = await dbx('/files/get_temporary_link', token, { path });
+      }
       return reply(200, { url: result.link, expires_in: 14400 });
     }
     if (action !== 'list') return reply(400, { error: 'Acción no válida.' });
