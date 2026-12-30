@@ -871,6 +871,7 @@
                     <p id="djRefreshCatalogMsg" class="text-xs text-slate-500 mt-3 hidden" role="status"></p>
                 </div>
 
+                <div id="djStudioMediaSwitch" class="flex items-center gap-2 rounded-xl border border-brand-border bg-white p-2 w-fit"><span class="px-2 text-xs font-bold text-slate-500">TRABAJAR CON:</span><button id="djStudioAudioBtn" type="button" onclick="djStudioSetMedia('audio')" class="rounded-lg px-4 py-2 text-xs font-bold bg-brand-crimson text-white">AUDIO</button><button id="djStudioVideoBtn" type="button" onclick="djStudioSetMedia('video')" class="rounded-lg px-4 py-2 text-xs font-bold bg-slate-100 text-slate-600">VIDEO</button><span id="djStudioMediaInfo" class="px-2 text-[11px] text-slate-400">Herramientas de audio</span></div>
                 <div class="flex flex-wrap gap-2" role="tablist">
                     <button id="djTabBtn-batch" onclick="djShowTab('batch')" class="hidden rounded-xl px-4 py-2.5 text-sm font-bold transition"><i class="fa-solid fa-layer-group mr-1.5"></i>Lotes (admin)</button>
 <button id="djTabBtn-playlists" onclick="djShowTab('playlists')" class="rounded-xl px-4 py-2.5 text-sm font-bold transition"><i class="fa-solid fa-list-music mr-1.5"></i>Mis playlists</button>
@@ -5068,7 +5069,24 @@ async function djAnalyzeCatalogVersions(){
 }
 
 // Canciones sobre las que trabaja el análisis: las de Dropbox (catálogo actual) o, si no hay, las del catálogo VIP.
-function djKeyPool(){ const d = (typeof dropboxAudioRemixes !== 'undefined' && dropboxAudioRemixes.length) ? dropboxAudioRemixes.filter(t => !isVideoTrack(t)) : null; return d && d.length ? d : allRemixes; }
+let djStudioMedia='audio';
+function djStudioPool(){
+ const dbx=djStudioMedia==='video'?dropboxVideoRemixes:dropboxAudioRemixes;
+ if(Array.isArray(dbx)&&dbx.length)return dbx.filter(t=>djStudioMedia==='video'?isVideoTrack(t):!isVideoTrack(t));
+ return allRemixes.filter(t=>djStudioMedia==='video'?isVideoTrack(t):!isVideoTrack(t));
+}
+function djKeyPool(){return djStudioPool();}
+function djStudioSetMedia(media){
+ if(!isAdmin)return;djStudioMedia=media==='video'?'video':'audio';
+ const a=document.getElementById('djStudioAudioBtn'),v=document.getElementById('djStudioVideoBtn'),info=document.getElementById('djStudioMediaInfo');
+ if(a)a.className='rounded-lg px-4 py-2 text-xs font-bold '+(djStudioMedia==='audio'?'bg-brand-crimson text-white':'bg-slate-100 text-slate-600');
+ if(v)v.className='rounded-lg px-4 py-2 text-xs font-bold '+(djStudioMedia==='video'?'bg-brand-crimson text-white':'bg-slate-100 text-slate-600');
+ if(info)info.textContent=djStudioMedia==='video'?'Herramientas de video':'Herramientas de audio';
+ const del=document.getElementById('djTabBtn-delete');if(del){del.disabled=djStudioMedia==='video';del.title=djStudioMedia==='video'?'La eliminación de videos requiere conectar la acción segura de Dropbox.':'Eliminar en lote';del.classList.toggle('opacity-40',djStudioMedia==='video');}
+ const save=document.getElementById('djBatchSaveBtn');if(save){save.disabled=djStudioMedia==='video';save.title=djStudioMedia==='video'?'Las playlists actuales solo guardan IDs de canciones de audio.':'Guardar en playlist';save.classList.toggle('opacity-40',djStudioMedia==='video');}
+ djBatchRows=[];djBatchSel=new Set();djGenreMatches=[];djBatchInit();djAnalyzeRefreshUI();
+ const notice=document.getElementById('djGenreNotice');if(notice)notice.textContent=djStudioMedia==='video'?'Analiza y organiza el catálogo de videos. Las playlists y la eliminación masiva de videos necesitan soporte separado.':'Solo el administrador puede ejecutar esta herramienta.';
+}
 function djAnalyzeRefreshUI(){
  const popCard=document.getElementById('djPopCard');if(popCard){popCard.classList.toggle('hidden',!isAdmin);if(isAdmin)djPopRefreshSummary();}
  const versionCard=document.getElementById('djVersionAnalyzeCard');if(versionCard)versionCard.classList.toggle('hidden',!isAdmin);
@@ -5617,8 +5635,7 @@ async function djGenreScanCatalog(){
 }
 async function djGenreScanCatalogRun(){
  const counts={},matches=[],unmatched=[];
- for(const t of djKeyPool()){
-  if(isVideoTrack(t))continue;
+ for(const t of djStudioPool()){
   const filename=String((t.path||'').split('/').pop()||'').replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ');
   // El título y el nombre/ruta física se analizan juntos; matchGenre prioriza etiquetas específicas.
   const detected=matchGenre([filename,t.title].filter(Boolean).join(' '));
@@ -5649,7 +5666,7 @@ async function djGenreScanCatalogRun(){
  djGenreMatches=matches;
  const total=Object.values(counts).reduce((a,b)=>a+b,0);
  const summary=document.getElementById('djGenreSummary'),preview=document.getElementById('djGenrePreview'),apply=document.getElementById('djGenreApplyBtn'),notice=document.getElementById('djGenreNotice');
- summary.innerHTML=`<div class="rounded-lg bg-slate-50 p-3"><b class="block text-lg">${allRemixes.filter(t=>!isVideoTrack(t)).length}</b><span class="text-slate-500">Archivos revisados</span></div><div class="rounded-lg bg-slate-50 p-3"><b class="block text-lg">${total}</b><span class="text-slate-500">Con género detectado</span></div><div class="rounded-lg bg-slate-50 p-3"><b class="block text-lg">${matches.length}</b><span class="text-slate-500">Para actualizar</span></div><div class="rounded-lg bg-slate-50 p-3"><b class="block text-lg">${unmatched.length}</b><span class="text-slate-500">Sin detectar</span></div>`;
+ summary.innerHTML=`<div class="rounded-lg bg-slate-50 p-3"><b class="block text-lg">${djStudioPool().length}</b><span class="text-slate-500">Archivos revisados</span></div><div class="rounded-lg bg-slate-50 p-3"><b class="block text-lg">${total}</b><span class="text-slate-500">Con género detectado</span></div><div class="rounded-lg bg-slate-50 p-3"><b class="block text-lg">${matches.length}</b><span class="text-slate-500">Para actualizar</span></div><div class="rounded-lg bg-slate-50 p-3"><b class="block text-lg">${unmatched.length}</b><span class="text-slate-500">Sin detectar</span></div>`;
  const rows=matches.slice(0,300).map(x=>`<div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 py-2"><span class="min-w-0 flex-1 truncate">${escapeHtml(x.track.title)}</span><span class="text-slate-400">${escapeHtml(x.previous)} →</span><b class="text-brand-crimson">${escapeHtml(x.genre)}</b></div>`).join('');
  const byGenre=Object.entries(counts).sort((a,b)=>a[0].localeCompare(b[0])).map(([g,n])=>`${escapeHtml(g)}: ${n}`).join(' · ');
  preview.innerHTML=`<p class="font-semibold text-slate-700 mb-2">Detectados por género: ${byGenre||'Ninguno'}</p>${rows||'<p class="text-slate-500">No hay cambios de género pendientes.</p>'}${matches.length>300?`<p class="text-slate-400 mt-2">Mostrando 300 de ${matches.length}; todos se actualizarán.</p>`:''}`;
@@ -5666,9 +5683,9 @@ async function djGenreApplyCatalog(){
   await requireSession();
   for(let i=0;i<djGenreMatches.length;i++){
    const item=djGenreMatches[i];
-   const {error}=await sb.from('tracks').update({genre:item.genre}).eq('id',item.track.id);
-   if(error){fail++;if(errors.length<5)errors.push(`${item.track.title}: ${error.message}`);}
-   else{item.track.genre=item.genre;ok++;}
+   let error=null;
+   if(item.track.source==='dropbox'){DBX_ANALYSIS[item.track.id]=Object.assign({},DBX_ANALYSIS[item.track.id],{g:item.genre});dbxAnalysisSave();item.track.genre=item.genre;item.track._genreUnknown=false;ok++;}
+   else{const r=await sb.from('tracks').update({genre:item.genre}).eq('id',item.track.id);error=r.error;if(error){fail++;if(errors.length<5)errors.push(`${item.track.title}: ${error.message}`);}else{item.track.genre=item.genre;ok++;}}
    if((i+1)%25===0||i===djGenreMatches.length-1)notice.textContent=`Guardando géneros: ${i+1}/${djGenreMatches.length} · ${ok} correctos · ${fail} errores`;
   }
   djGenreMatches=[];renderTracksTable();updateSummaryCounts();renderPortalsSidebar();djBatchSearch();
@@ -5698,7 +5715,7 @@ function djBatchSearch(){
  if(!g&&!k&&!v&&!q.trim()&&!mn&&!mx){djBatchRows=[];djBatchSel=new Set();box.innerHTML='';infoEl.textContent='Elige un género o busca por artista para empezar.';djBatchCount();return;}
  const words=normalizeText(q).split(' ').filter(Boolean);
  const rank=t=>{const m=/^(\d+)([AB])$/.exec(t.camelotKey||'');return m?(+m[1])*2+(m[2]==='B'?1:0):999;};
- const matches=djKeyPool().filter(t=>{
+ const matches=djStudioPool().filter(t=>{
   if(g&&t.genre!==g)return false;
   if(k==='__none'){if(t.camelotKey)return false;}else if(k&&t.camelotKey!==k)return false;
   if(mn||mx){const b=Number(t.bpm);if(!b||(mn&&b<mn)||(mx&&b>mx))return false;}
@@ -5743,6 +5760,7 @@ async function djBatchDownload(){
 async function djBatchSave(){
  const list=djBatchRows.filter(t=>djBatchSel.has(t.id)),st=document.getElementById('djBatchStatus'),name=djV('djBatchPlName').trim();
  if(!list.length){alert('Selecciona al menos una canción.');return;}
+ if(djStudioMedia==='video'){alert('Las playlists actuales solo guardan IDs de canciones de audio. No se agregó ningún video a una playlist.');return;}
  let pid=djV('djBatchTarget');
  try{
   if(pid==='new'){if(!name){alert('Escribe un nombre para la nueva playlist.');return;}const g=djV('djBatchGenre');const {data,error}=await sb.from('playlists').insert({name,genre:g||null}).select('id').single();if(error)throw error;pid=data.id;}
@@ -5763,7 +5781,7 @@ const DJ_DEL_SHOW = 500;
 function djDelInit() {
  const g = document.getElementById('djDelGenre'); if (!g) return;
  const cur = g.value;
- const genres = Array.from(new Set(allRemixes.map(t => t.genre).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+ const genres = Array.from(new Set(djStudioPool().map(t => t.genre).filter(Boolean))).sort((a, b) => a.localeCompare(b));
  g.innerHTML = '<option value="">Todos los géneros</option>' + genres.map(x => `<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join('');
  g.value = genres.includes(cur) ? cur : '';
  djDelSearch();
@@ -5778,7 +5796,7 @@ function djDelSearch() {
   document.getElementById('djDelInfo').textContent = 'Usa los filtros para encontrar las canciones que quieres eliminar.';
   djDelCount(); return;
  }
- djDelMatches = allRemixes.filter(t => {
+ djDelMatches = djStudioPool().filter(t => {
   if (g && t.genre !== g) return false;
   if (from && (!t.date || t.date < from)) return false;
   if (to && (!t.date || t.date > to)) return false;
@@ -5814,6 +5832,7 @@ function djDelSelectAll(on) {
 function djDelStop() { djDelCancel = true; }
 async function djDelRun() {
  if (!isAdmin) { alert('Solo el administrador puede eliminar canciones.'); return; }
+ if(djStudioMedia==='video'){alert('La eliminación masiva de videos aún no está conectada a una operación segura de Dropbox. No se ha borrado nada.');return;}
  if (djDelRunning) return;
  const list = djDelMatches.filter(t => djDelSel.has(String(t.id)));
  if (!list.length) { alert('Selecciona al menos una canción.'); return; }
