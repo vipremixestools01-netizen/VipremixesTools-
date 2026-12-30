@@ -2983,7 +2983,7 @@ function dbxApplyNameData(t){
   const g = matchGenre(tagged) || (unknownGenre && matchGenre(name));
   if(g){ t.genre = g; t._genreUnknown = false; t._needsGenre = false; }
   else if(saved && saved.g){ t.genre = saved.g; t._genreUnknown = false; t._needsGenre = false; }
-  else if(unknownGenre && !isVideoTrack(t)){
+  else if(unknownGenre){
     t._genreUnknown = true;
     if(saved && saved.g){ t.genre = saved.g; t._needsGenre = false; }
     else { t.genre = 'Latino'; t._needsGenre = !(saved && saved.gn); }
@@ -3016,15 +3016,15 @@ function dbxUpdateInfo(path){
 }
 // ---- Género por Internet para Dropbox/TIENDA (admin): busca título + artista en iTunes, Deezer y MusicBrainz vía genre.js ----
 let djNetGenreRunning = false, djNetGenreStop = false;
-function djNetGenrePending(){ return djKeyPool().filter(t => t.source === 'dropbox' && !isVideoTrack(t) && t._needsGenre); }
+function djNetGenrePending(){ return djKeyPool().filter(t => t.source === 'dropbox' && t._needsGenre && (djStudioMedia==='video'?isVideoTrack(t):!isVideoTrack(t))); }
 async function djNetGenreRun(){
  if(!isAdmin){ alert('Solo el administrador puede usar esta herramienta.'); return; }
  if(djNetGenreRunning) return;
  const sum = document.getElementById('djNetGenreSummary'), btn = document.getElementById('djNetGenreBtn'), stop = document.getElementById('djNetGenreStopBtn');
  const say = v => { if(sum) sum.textContent = v; };
  const list = djNetGenrePending();
- if(!list.length){ say('No hay canciones pendientes: todas ya tienen género.'); return; }
- if(!confirm('Se buscará en Internet el género de ' + list.length + ' canciones por título y artista (tarda; deja la página abierta). Las que no se encuentren se quedan en Latino. ¿Continuar?')) return;
+ if(!list.length){ say('No hay archivos pendientes: todos ya tienen género.'); return; }
+ if(!confirm('Se buscará en Internet el género de ' + list.length + (djStudioMedia==='video'?' videos':' audios') + ' por título y artista (tarda; deja la página abierta). Los que no se encuentren se quedan en Latino. ¿Continuar?')) return;
  djNetGenreRunning = true; djNetGenreStop = false;
  if(btn){ btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Buscando…'; }
  if(stop){ stop.classList.remove('hidden'); stop.textContent = 'Detener'; }
