@@ -7,9 +7,9 @@ async function member(event) {
   const auth = event.headers.authorization || event.headers.Authorization || '';
   if (!/^Bearer\s+\S+/i.test(auth)) return false;
   // Primero valida el JWT del usuario con Supabase Auth.
-  const ur = await fetch(SUPABASE_URL + '/auth/v1/user', {
-    headers: { apikey: SUPABASE_KEY, Authorization: auth }
-  });
+  let ur;
+  try { ur = await fetch(SUPABASE_URL + '/auth/v1/user', { headers: { apikey: SUPABASE_KEY, Authorization: auth } }); }
+  catch (e) { throw new Error('No se pudo conectar con Supabase Auth: ' + (e.message || 'fetch failed')); }
   if (!ur.ok) return false;
   const user = await ur.json();
   if (!user || !user.id) return false;
@@ -20,9 +20,9 @@ async function member(event) {
   const profileHeaders = serviceKey
     ? { apikey: serviceKey, Authorization: 'Bearer ' + serviceKey }
     : { apikey: SUPABASE_KEY, Authorization: auth };
-  const pr = await fetch(SUPABASE_URL + '/rest/v1/profiles?id=eq.' + encodeURIComponent(user.id) + '&select=is_admin,membership_expires', {
-    headers: profileHeaders
-  });
+  let pr;
+  try { pr = await fetch(SUPABASE_URL + '/rest/v1/profiles?id=eq.' + encodeURIComponent(user.id) + '&select=is_admin,membership_expires', { headers: profileHeaders }); }
+  catch (e) { throw new Error('No se pudo consultar el perfil en Supabase: ' + (e.message || 'fetch failed')); }
   if (!pr.ok) {
     console.error('[dropbox-catalog] No se pudo leer el perfil:', pr.status);
     return false;
@@ -41,14 +41,18 @@ async function accessToken() {
   if (!key || !secret || !refresh) throw new Error('Faltan variables privadas de Dropbox en Netlify.');
   const basic = Buffer.from(key + ':' + secret).toString('base64');
   const form = new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refresh });
-  const r = await fetch('https://api.dropbox.com/oauth2/token', { method: 'POST', headers: { Authorization: 'Basic ' + basic, 'Content-Type': 'application/x-www-form-urlencoded' }, body: form.toString() });
+  let r;
+  try { r = await fetch('https://api.dropbox.com/oauth2/token', { method: 'POST', headers: { Authorization: 'Basic ' + basic, 'Content-Type': 'application/x-www-form-urlencoded' }, body: form.toString() }); }
+  catch (e) { throw new Error('No se pudo renovar el acceso OAuth de Dropbox: ' + (e.message || 'fetch failed')); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.access_token) { const reason = [j.error, j.error_description].filter(Boolean).join(': '); throw new Error('Dropbox OAuth (' + r.status + ')' + (reason ? ': ' + reason : ': respuesta sin detalle') + '. Revisa que DROPBOX_APP_KEY, DROPBOX_APP_SECRET y DROPBOX_REFRESH_TOKEN pertenezcan a la misma app de Dropbox.'); }
   cachedToken = j.access_token; tokenExpires = Date.now() + (Number(j.expires_in) || 14400) * 1000;
   return cachedToken;
 }
 async function dbx(path, token, body) {
-  const r = await fetch('https://api.dropboxapi.com/2' + path, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  let r;
+  try { r = await fetch('https://api.dropboxapi.com/2' + path, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+  catch (e) { throw new Error('No se pudo conectar con la API de Dropbox (' + path + '): ' + (e.message || 'fetch failed')); }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     const err = new Error((j.error_summary || j.error || 'Dropbox API error').slice(0, 220));
