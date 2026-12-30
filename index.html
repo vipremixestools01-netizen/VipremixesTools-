@@ -3079,6 +3079,8 @@ console.log('VIP build 2026-12-15-r16');
 let djRefreshBusy=false;
 async function djRefreshCatalog(){
  if(!isAdmin||djRefreshBusy)return;
+ const media=(typeof djStudioMedia!=='undefined'&&djStudioMedia==='video')?'video':'audio';
+ const selectedTracks=()=>media==='video'?dropboxVideoRemixes:dropboxAudioRemixes;
  const btn=document.getElementById('djRefreshCatalogBtn'),msg=document.getElementById('djRefreshCatalogMsg');
  const label=btn&&btn.querySelector('span'),icon=btn&&btn.querySelector('i');
  const setMsg=(t,err)=>{if(msg){msg.classList.remove('hidden');msg.textContent=t;msg.style.color=err?'#dc2626':'';}};
@@ -3089,11 +3091,11 @@ async function djRefreshCatalog(){
  setMsg('Cargando catálogo…');
  try{
   currentCatalogSource='dropbox';
-  const before=currentDropboxTracks().length;
-  const tracks=await loadDropboxCatalog(true);
+  const before=selectedTracks().length;
+  const tracks=await loadDropboxCatalog(true,media);
   renderMonthFilter();renderRatingFilter();renderTypeFilter();renderPortalsSidebar();renderTracksTable();updateSummaryCounts();
   try{updRenderIfOpen();}catch(_){}
-  const total=(tracks||currentDropboxTracks()).length,diff=total-before;
+  const total=(tracks||selectedTracks()).length,diff=total-before;
   setMsg('Catálogo actualizado: '+total.toLocaleString('es-DO')+' archivos'+(diff>0?' ('+diff.toLocaleString('es-DO')+' nuevos)':'')+'.');
   showToast('Catálogo actualizado');
  }catch(e){
@@ -3107,8 +3109,8 @@ async function djRefreshCatalog(){
  }
 }
 
-async function loadDropboxCatalog(force=false) {
- const media=currentMode==='video'?'video':'audio', root='/vipremixestools.com/'+(media==='video'?'VIDEO':'AUDIO');
+async function loadDropboxCatalog(force=false,mediaOverride=null) {
+ const media=mediaOverride==='video'?'video':mediaOverride==='audio'?'audio':(currentMode==='video'?'video':'audio'), root='/vipremixestools.com/'+(media==='video'?'VIDEO':'AUDIO');
  const loaded=media==='video'?dropboxVideoLoaded:dropboxAudioLoaded, loading=media==='video'?dropboxVideoLoading:dropboxAudioLoading;
  if(loading)return loading;
  // No reutilizar un estado "loaded" vacío: puede dejar el catálogo en blanco tras un intento fallido.
