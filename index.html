@@ -5258,7 +5258,7 @@ async function djAnalyzeRatings(){
   djRatingRunning=false;btn.disabled=false;delete btn.dataset.busy;stop.classList.add('hidden');
   renderTracksTable();updateSummaryCounts();djAnalyzeRefreshUI();if(typeof djBatchSearch==='function')djBatchSearch();
   const left=allRemixes.filter(t=>!isVideoTrack(t)&&!parseTrackInfo(t).rating&&!t.ratingStatus).length;
-  let msg=abortMsg||`${djAnalyzeStop?'Detenido. Se guardaron':'Terminado:'} ${by.nombre} por nombre, ${by.etiqueta} por etiqueta, ${by.ninguno} sin ninguna marca (quedan como Sin definir), ${fail} con error. Por revisar aún: ${left}.`;
+  let msg=abortMsg||`${djAnalyzeStop?'Detenido. Se guardaron':'Terminado:'} ${ok} tonalidades de ${mediaLabel} (${bySrc.nombre} por nombre, ${bySrc.etiqueta} por etiqueta, ${bySrc.audio} por sonido), ${fail} con error. Sin tonalidad aún: ${left}.`;
   if(!abortMsg&&tagOff)msg+=' Las etiquetas no se pudieron leer: el almacenamiento no acepta descargas parciales.';
   if(!abortMsg&&failures.length)msg+=` Primer error: "${failures[0].title}" → ${failures[0].reason}`;
   say(msg);if(failures.length)console.table(failures);
@@ -5274,7 +5274,9 @@ async function djAnalyzePendingCatalog(mode){
  const stopBtn={classList:{add(c){stops.forEach(b=>b.classList.add(c));},remove(c){stops.forEach(b=>b.classList.remove(c));}}};
  const pending=djKeyPool().filter(t=>!t.musicalKey);
  if(!pending.length){notice.textContent='Todo el catálogo ya tiene tonalidad registrada.';return;}
- const q=mode==='fast'?`Se leerá la key escrita en el nombre y en la etiqueta de ${pending.length} remixes sin tonalidad (rápido, no analiza el audio). Lo encontrado se guarda al instante. ¿Continuar?`:`Se procesarán ${pending.length} remixes sin tonalidad: primero nombres, luego etiquetas y al final el audio de los que falten (${DJ_ANALYZE_CONCURRENCY} a la vez). Deja esta pestaña abierta; si la detienes, lo ya guardado se conserva. ¿Continuar?`;
+  const isVideo=djStudioMedia==='video';
+  const mediaLabel=isVideo?'videos':'audios';
+  const q=mode==='fast'?`Se leerá la tonalidad escrita en el nombre de ${pending.length} ${mediaLabel} sin tonalidad (rápido, no analiza el sonido). Lo encontrado se guarda al instante. ¿Continuar?`:`Se analizarán ${pending.length} ${mediaLabel} sin tonalidad: primero los nombres${isVideo?'':' y etiquetas MP3'} y después el sonido de los archivos que falten (${DJ_ANALYZE_CONCURRENCY} a la vez). En VIDEO se analizará el audio incorporado en cada video. Deja esta pestaña abierta; si la detienes, lo ya guardado se conserva. ¿Continuar?`;
  if(!confirm(q))return;
  btn.disabled=true;stopBtn.classList.remove('hidden');djAnalyzeStop=false;djPartialOk=null;djPartialFails=0;
  stops.forEach(b=>{b.disabled=false;b.textContent='Detener';});let finished=false;
@@ -5315,8 +5317,8 @@ async function djAnalyzePendingCatalog(mode){
   await pool(hits,8,async([t,k])=>{try{await saveKey(t,Object.assign({},k,{partial:true,source:'nombre'}));}catch(e){onFail(t,e);}});
   if(djAnalyzeStop)return;
   // Fase 2: etiqueta ID3 (solo MP3)
-  const tagItems=pending.filter(t=>!t.musicalKey&&t.path&&String(t.ext||'mp3').toLowerCase()==='mp3');
-  startPhase('2/3 Etiquetas',tagItems.length);
+  const tagItems=isVideo?[]:pending.filter(t=>!t.musicalKey&&t.path&&String(t.ext||'mp3').toLowerCase()==='mp3');
+  startPhase(isVideo?'2/2 Sonido del video':'2/3 Etiquetas',tagItems.length);
   await pool(tagItems,8,async t=>{
    if(tagOff)return;
    try{const k=await djTimeout(djKeyStageTag(t),60000,'etiqueta');if(k)await saveKey(t,Object.assign({},k,{partial:true,source:'etiqueta'}));}
@@ -5325,7 +5327,7 @@ async function djAnalyzePendingCatalog(mode){
   if(djAnalyzeStop||mode==='fast')return;
   // Fase 3: audio de los que aún no tienen key
   const rest=pending.filter(t=>!t.musicalKey);
-  startPhase('3/3 Audio',rest.length);
+  startPhase(isVideo?'2/2 Analizando sonido de videos':'3/3 Audio',rest.length);
   statusTimer=setInterval(progress,1000);
   await pool(rest,DJ_ANALYZE_CONCURRENCY,async t=>{
    try{
@@ -5345,7 +5347,7 @@ async function djAnalyzePendingCatalog(mode){
   btn.disabled=false;stopBtn.classList.add('hidden');try{if(wake)wake.release();}catch(_){}
   djPopulateSelectors();djBatchSearch();renderTracksTable();updateSummaryCounts();
   const left=djKeyPool().filter(t=>!t.musicalKey).length;
-  let msg=abortMsg||`${djAnalyzeStop?'Detenido. Se guardaron':'Terminado:'} ${ok} key(s) (${bySrc.nombre} por nombre, ${bySrc.etiqueta} por etiqueta, ${bySrc.audio} por audio), ${fail} con error. Sin tonalidad aún: ${left}.`;
+  let msg=abortMsg||`${djAnalyzeStop?'Detenido. Se guardaron':'Terminado:'} ${ok} tonalidades de ${mediaLabel} (${bySrc.nombre} por nombre, ${bySrc.etiqueta} por etiqueta, ${bySrc.audio} por sonido), ${fail} con error. Sin tonalidad aún: ${left}.`;
   if(!abortMsg&&tagOff)msg+=' Las etiquetas no se pudieron leer: el almacenamiento no acepta descargas parciales.';
   if(!abortMsg&&failures.length)msg+=` Primer error: "${failures[0].title}" → ${failures[0].reason}`;
   if(!abortMsg&&left&&mode==='fast')msg+=' Pulsa "Analizar todo" para detectar esas por audio.';
