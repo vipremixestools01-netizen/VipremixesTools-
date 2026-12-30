@@ -637,7 +637,7 @@
                     </div>
                 </div>
             </div>
-            <p id="videoPreviewNote" class="text-slate-400 text-xs mt-2 text-center">Vista previa de <span id="videoPreviewSecs">40</span> segundos</p>
+            <p id="videoPreviewNote" class="text-slate-400 text-xs mt-2 text-center">Vista previa de <span id="videoPreviewSecs">30</span> segundos</p>
         </div>
     </div>
 
@@ -2359,7 +2359,7 @@ function filterByDj(name) {
             document.getElementById('landingView').classList.remove('hidden');
         }
         // Los videos solo se reproducen en modo preview (no completos)
-        const VIDEO_PREVIEW_SECONDS = 40;
+        const VIDEO_PREVIEW_SECONDS = 30;
         const AUDIO_PREVIEW_SECONDS = 20;
         function videoPreviewGuard() {
             const v = document.getElementById('videoModalPlayer');
