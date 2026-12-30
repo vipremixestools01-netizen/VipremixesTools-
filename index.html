@@ -2982,6 +2982,7 @@ function dbxApplyNameData(t){
   const unknownGenre = !!t._genreUnknown || !t.genre || t.genre === 'Dropbox' || t.genre === 'Tienda' || t.genre === 'Audio';
   const g = matchGenre(tagged) || (unknownGenre && matchGenre(name));
   if(g){ t.genre = g; t._genreUnknown = false; t._needsGenre = false; }
+  else if(saved && saved.g){ t.genre = saved.g; t._genreUnknown = false; t._needsGenre = false; }
   else if(unknownGenre && !isVideoTrack(t)){
     t._genreUnknown = true;
     if(saved && saved.g){ t.genre = saved.g; t._needsGenre = false; }
