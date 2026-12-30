@@ -3111,15 +3111,16 @@ async function djRefreshCatalog(){
 
 async function loadDropboxCatalog(force=false,mediaOverride=null) {
  const media=mediaOverride==='video'?'video':mediaOverride==='audio'?'audio':(currentMode==='video'?'video':'audio'), root='/vipremixestools.com/'+(media==='video'?'VIDEO':'AUDIO');
+ const catalogTracks=media==='video'?dropboxVideoRemixes:dropboxAudioRemixes;
  const loaded=media==='video'?dropboxVideoLoaded:dropboxAudioLoaded, loading=media==='video'?dropboxVideoLoading:dropboxAudioLoading;
  if(loading)return loading;
  // No reutilizar un estado "loaded" vacío: puede dejar el catálogo en blanco tras un intento fallido.
- if(loaded&&!force&&currentDropboxTracks().length&&media==='video'){
+ if(loaded&&!force&&catalogTracks.length){
   const readyStatus=document.getElementById('dropboxCatalogStatus');
-  if(readyStatus&&isAdmin)readyStatus.textContent=currentDropboxTracks().length.toLocaleString('es-DO')+' elementos cargados desde Dropbox.';
-  return currentDropboxTracks();
+  if(readyStatus&&isAdmin)readyStatus.textContent=catalogTracks.length.toLocaleString('es-DO')+' elementos cargados desde Dropbox.';
+  return catalogTracks;
  }
- if(loaded&&!currentDropboxTracks().length){
+ if(loaded&&!catalogTracks.length){
   if(media==='video')dropboxVideoLoaded=false;else dropboxAudioLoaded=false;
  }
  const task=(async()=>{
