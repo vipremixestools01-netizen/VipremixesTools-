@@ -19,9 +19,7 @@ async function isAdmin(event) {
   if (!ur.ok) return false;
   const user = await ur.json();
   if (!user || !user.id) return false;
-  const serviceKey = String(process.env.SUPABASE_SERVICE_KEY || '').trim();
-  const profileHeaders = serviceKey ? { apikey: serviceKey, Authorization: 'Bearer ' + serviceKey } : h;
-  const pr = await fetch(SUPABASE_URL + '/rest/v1/profiles?id=eq.' + encodeURIComponent(user.id) + '&select=is_admin', { headers: profileHeaders });
+  const pr = await fetch(SUPABASE_URL + '/rest/v1/profiles?id=eq.' + encodeURIComponent(user.id) + '&select=is_admin', { headers: h });
   if (!pr.ok) return false;
   const rows = await pr.json();
   return !!(rows[0] && rows[0].is_admin);
