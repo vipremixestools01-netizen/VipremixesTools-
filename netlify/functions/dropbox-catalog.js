@@ -6,13 +6,29 @@ const reply = (statusCode, body) => ({ statusCode, headers: { 'Content-Type': 'a
 async function member(event) {
   const auth = event.headers.authorization || event.headers.Authorization || '';
   if (!/^Bearer\s+\S+/i.test(auth)) return false;
-  const h = { apikey: SUPABASE_KEY, Authorization: auth };
-  const ur = await fetch(SUPABASE_URL + '/auth/v1/user', { headers: h });
+  // Primero valida el JWT del usuario con Supabase Auth.
+  const ur = await fetch(SUPABASE_URL + '/auth/v1/user', {
+    headers: { apikey: SUPABASE_KEY, Authorization: auth }
+  });
   if (!ur.ok) return false;
   const user = await ur.json();
-  const pr = await fetch(SUPABASE_URL + '/rest/v1/profiles?id=eq.' + encodeURIComponent(user.id) + '&select=is_admin,membership_expires', { headers: h });
-  if (!pr.ok) return false;
-  const rows = await pr.json(); const p = rows[0] || {};
+  if (!user || !user.id) return false;
+
+  // Lee el perfil con la clave de servicio del servidor, igual que la función segura
+  // de audio/R2. Así la política RLS de lectura del propio perfil no bloquea al admin.
+  const serviceKey = (process.env.SUPABASE_SERVICE_KEY || '').trim();
+  const profileHeaders = serviceKey
+    ? { apikey: serviceKey, Authorization: 'Bearer ' + serviceKey }
+    : { apikey: SUPABASE_KEY, Authorization: auth };
+  const pr = await fetch(SUPABASE_URL + '/rest/v1/profiles?id=eq.' + encodeURIComponent(user.id) + '&select=is_admin,membership_expires', {
+    headers: profileHeaders
+  });
+  if (!pr.ok) {
+    console.error('[dropbox-catalog] No se pudo leer el perfil:', pr.status);
+    return false;
+  }
+  const rows = await pr.json();
+  const p = rows[0] || {};
   return !!p.is_admin || !!(p.membership_expires && new Date(p.membership_expires) > new Date());
 }
 
