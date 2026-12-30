@@ -1,7 +1,7 @@
 // Shared, server-side Dropbox catalog cache. Visitors only read this manifest;
 // only the verified site administrator may publish completed year snapshots.
-const SUPABASE_URL = 'https://' + 'hcyuwwwwwdqzxjrfqcyf' + '.supabase' + '.co';
-const SUPABASE_KEY = 'sb_publishable_' + 'Y7FUvF1VdDsdbXPQpalQcA_djd2cIpU';
+const SUPABASE_URL = String(process.env.SUPABASE_URL || ('https://' + 'hcyuwwwwwdqzxjrfqcyf' + '.supabase' + '.co')).replace(/\\/+$/, '');
+const SUPABASE_KEY = String(process.env.SUPABASE_ANON_KEY || ('sb_publishable_' + 'Y7FUvF1VdDsdbXPQpalQcA_djd2cIpU')).trim();
 const CHUNK_SIZE = 4000;
 const maxYear = () => Math.max(2027, new Date().getFullYear() + 1);
 const reply = (statusCode, body) => ({
@@ -19,7 +19,9 @@ async function isAdmin(event) {
   if (!ur.ok) return false;
   const user = await ur.json();
   if (!user || !user.id) return false;
-  const pr = await fetch(SUPABASE_URL + '/rest/v1/profiles?id=eq.' + encodeURIComponent(user.id) + '&select=is_admin', { headers: h });
+  const serviceKey = String(process.env.SUPABASE_SERVICE_KEY || '').trim();
+  const profileHeaders = serviceKey ? { apikey: serviceKey, Authorization: 'Bearer ' + serviceKey } : h;
+  const pr = await fetch(SUPABASE_URL + '/rest/v1/profiles?id=eq.' + encodeURIComponent(user.id) + '&select=is_admin', { headers: profileHeaders });
   if (!pr.ok) return false;
   const rows = await pr.json();
   return !!(rows[0] && rows[0].is_admin);
